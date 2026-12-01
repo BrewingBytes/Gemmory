@@ -12,6 +12,9 @@ import com.brewingbytes.gemmory.telemetry.Analytics
 import com.brewingbytes.gemmory.telemetry.AnalyticsEvent
 import com.brewingbytes.gemmory.timelapse.EncodeState
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlin.coroutines.CoroutineContext
 
 /** What leaving a fresh completion did (1.0.7). */
 enum class ReturnAd {
@@ -40,6 +43,8 @@ class Interstitials(
     private val analytics: Analytics = Analytics.None,
     private val bonusWatched: (CanvasRef) -> Boolean = { false },
     private val log: (String) -> Unit = { Log.i(TAG, it) },
+    /** Where the ad is shown: AdMob throws off the main thread (1.0.7 crash: the shell plays the intro in the app scope). */
+    private val main: CoroutineContext = Dispatchers.Main,
 ) {
     private fun context(sharing: Boolean, bonus: Boolean = false) =
         InterstitialContext(AdMoment.LEAVE_FRESH_COMPLETION, monetization.entitlements.value, sharing, bonus)
@@ -94,9 +99,11 @@ class Interstitials(
         analytics.log(AnalyticsEvent.rewardedIntroStarted)
         val done = CompletableDeferred<Boolean>()
         var earned = false
-        val shown = gateway.showSlot(activity, AdSlot.REWARDED_INTERSTITIAL, onEarned = { earned = true }) { shown ->
-            if (shown) monetization.onRewardedShown()
-            done.complete(shown && earned)
+        val shown = withContext(main) {
+            gateway.showSlot(activity, AdSlot.REWARDED_INTERSTITIAL, onEarned = { earned = true }) { shown ->
+                if (shown) monetization.onRewardedShown()
+                done.complete(shown && earned)
+            }
         }
         if (!shown || !done.await()) return null
         monetization.earnBonusFills()
