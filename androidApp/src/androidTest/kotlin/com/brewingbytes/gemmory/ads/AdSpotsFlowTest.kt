@@ -5,6 +5,7 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
@@ -18,6 +19,9 @@ import com.brewingbytes.gemmory.GemmoryApp
 import com.brewingbytes.gemmory.LOAD_WAIT_MS
 import com.brewingbytes.gemmory.MainActivity
 import com.brewingbytes.gemmory.app.A11yTestSupport
+import com.brewingbytes.gemmory.billing.ADS_REMINDER_DISMISS_TAG
+import com.brewingbytes.gemmory.billing.ADS_REMINDER_REMOVE_TAG
+import com.brewingbytes.gemmory.billing.ADS_REMINDER_VIP_TAG
 import com.brewingbytes.gemmory.completion.BONUS_TAG
 import com.brewingbytes.gemmory.converter.Lab
 import com.brewingbytes.gemmory.converter.PaletteColor
@@ -37,6 +41,8 @@ import com.brewingbytes.gemmory.reminder.ReminderPrefs
 import com.brewingbytes.gemmory.storage.CanvasKind
 import com.brewingbytes.gemmory.storage.CanvasRef
 import com.brewingbytes.gemmory.storage.StorageLayout
+import com.brewingbytes.gemmory.ui.SHEET_LEAD_TAG
+import com.brewingbytes.gemmory.ui.SHEET_TITLE_TAG
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.runBlocking
@@ -203,8 +209,16 @@ class AdSpotsFlowTest {
         val beforeIntro = app.monetization.inventory.value.fills
         compose.onNodeWithTag(INTRO_WATCH_TAG).performClick()
         waitFor(hasText("1 fill added to your inventory."), timeout = 15_000)
-        shot("4-intro-granted")
         assertEquals(beforeIntro + 1, app.monetization.inventory.value.fills)
+        // 1.0.9: the ad played, so the "Don't want ads?" sheet follows once today, leading with the reward (DR3).
+        waitFor(hasTestTag(ADS_REMINDER_DISMISS_TAG), timeout = 15_000)
+        compose.onNodeWithTag(SHEET_LEAD_TAG).assertTextEquals("1 fill added to your inventory.")
+        compose.onNodeWithTag(SHEET_TITLE_TAG).assertTextEquals("Don't want ads?")
+        compose.onNodeWithTag(ADS_REMINDER_REMOVE_TAG).assertExists()
+        compose.onNodeWithTag(ADS_REMINDER_VIP_TAG).assertExists()
+        shot("4-intro-granted-ads-reminder")
+        compose.onNodeWithTag(ADS_REMINDER_DISMISS_TAG).performClick()
+        compose.waitUntil(LOAD_WAIT_MS) { compose.onAllNodes(hasTestTag(ADS_REMINDER_DISMISS_TAG)).fetchSemanticsNodes().isEmpty() }
 
         // The next finish's bonus, watched: 1 fill, and its exit shows no ad of either format.
         finish("spot2")

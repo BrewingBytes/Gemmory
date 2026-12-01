@@ -742,4 +742,10 @@
     <string name="intro_body_untimed">Empieza cuando tocas Ver ahora. Omítelo si prefieres.</string>
     <string name="intro_skip">Omitir</string>
     <string name="intro_watch">Ver ahora</string>
+    <!-- 1.0.9 "Don't want ads?" sheet (ads-reminder.md, design DR5-DR7). -->
+    <string name="ads_reminder_title">¿No quieres anuncios?</string>
+    <string name="ads_reminder_ads_line">Los videos que elijas siguen siendo opcionales.</string>
+    <string name="ads_reminder_vip">Ver VIP</string>
+    <string name="ads_reminder_vip_line">Suscripción: sin ningún anuncio, todas las imágenes, pincel y relleno</string>
+    <string name="billing_opening">Abriendo Google Play…</string>
 </resources>

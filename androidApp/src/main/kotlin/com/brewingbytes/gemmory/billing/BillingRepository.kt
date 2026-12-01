@@ -98,7 +98,18 @@ class BillingRepository(
     private val pricing = Mutex()
 
     /** Products whose payment is pending (worker only). Settled by a later update or query. */
-    private val pending = mutableSetOf<String>()
+    private val pending: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+
+    /** A payment of ours is pending in this process (1.0.9 review): its player isn't offered the ads sheet. */
+    fun paymentPending(): Boolean = pending.isNotEmpty()
+
+    /**
+     * Where each product's purchase was started (1.0.9, eng R2-1/R3-3): set at [buy], kept while it's Launching or
+     * Pending in this process, used by its completion event, cleared when it leaves those states. Main and worker.
+     */
+    private val sources = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+    private fun sourceOf(product: String): String = sources.remove(product) ?: AnalyticsEvent.UNKNOWN_SOURCE
 
     init {
         scope.launch { backend.updates.collect { onUpdate(it) } }
@@ -158,6 +169,7 @@ class BillingRepository(
                 }
                 matching.none { it.state == PurchaseState.PENDING } -> {
                     pending -= product
+                    analytics.log(AnalyticsEvent.purchaseFailed(product, sourceOf(product)))
                     if (_purchase.value == PurchaseUi.Pending(product)) _purchase.value = PurchaseUi.Failed
                 }
             }
@@ -166,11 +178,12 @@ class BillingRepository(
 
     /** A purchase that went through just now (not one restored or already owned): vip_purchased / remove_ads_purchased. */
     private fun purchased(product: String) {
+        val source = sourceOf(product)
         analytics.log(
             when (product) {
-                Products.REMOVE_ADS -> AnalyticsEvent.removeAdsPurchased
-                Products.VIP_WEEKLY -> AnalyticsEvent.vipPurchased("weekly")
-                Products.VIP_YEARLY -> AnalyticsEvent.vipPurchased("yearly")
+                Products.REMOVE_ADS -> AnalyticsEvent.removeAdsPurchased(source)
+                Products.VIP_WEEKLY -> AnalyticsEvent.vipPurchased("weekly", source)
+                Products.VIP_YEARLY -> AnalyticsEvent.vipPurchased("yearly", source)
                 else -> return
             },
         )
@@ -210,19 +223,27 @@ class BillingRepository(
         }
     }
 
-    /** Start VIP or Just remove ads. Main thread (Play's sheet opens over [activity]). */
-    fun buy(activity: Activity, product: String) {
+    /**
+     * Start VIP or Just remove ads. Main thread (Play's sheet opens over [activity]). [source] (1.0.9): `paywall` or
+     * `ads_reminder`, carried to the purchase's events.
+     */
+    fun buy(activity: Activity, product: String, source: String = AnalyticsEvent.PAYWALL) {
         if (_purchase.value is PurchaseUi.Launching) return
         _purchase.value = PurchaseUi.Launching(product)
+        sources[product] = source
         when (val code = backend.launchPurchase(activity, product)) {
-            BillingCode.OK -> analytics.log(AnalyticsEvent.purchaseStarted(product))
-            BillingCode.CANCELLED -> _purchase.value = PurchaseUi.Idle
-            else -> scope.launch { onUpdate(PurchaseUpdate(code, emptyList())) }
+            BillingCode.OK -> analytics.log(AnalyticsEvent.purchaseStarted(product, source))
+            BillingCode.CANCELLED -> {
+                sources.remove(product)
+                _purchase.value = PurchaseUi.Idle
+            }
+            // The product goes along: a purchaseHandled() before this runs would otherwise lose it (review).
+            else -> scope.launch { onUpdate(PurchaseUpdate(code, emptyList()), launched = product) }
         }
     }
 
-    private suspend fun onUpdate(update: PurchaseUpdate) {
-        val launching = (_purchase.value as? PurchaseUi.Launching)?.product
+    private suspend fun onUpdate(update: PurchaseUpdate, launched: String? = null) {
+        val launching = launched ?: (_purchase.value as? PurchaseUi.Launching)?.product
         when (update.code) {
             BillingCode.OK -> {
                 val purchases = update.purchases
@@ -245,13 +266,16 @@ class BillingRepository(
                             }
                         }
                     }
+                    // An update that leaves the launched product neither bought nor pending drops its source, so it
+                    // can't label a later, unrelated purchase (review).
+                    if (launching != null && launching !in pending) sources.remove(launching)
                     publish()
                 }
                 // The full list, so a switch or anything else bought elsewhere is in step too.
                 refresh()
             }
             BillingCode.CANCELLED -> {
-                launching?.let { analytics.log(AnalyticsEvent.purchaseCancelled(it)) }
+                launching?.let { analytics.log(AnalyticsEvent.purchaseCancelled(it, sourceOf(it))) }
                 _purchase.value = PurchaseUi.Idle
             }
             BillingCode.ALREADY_OWNED -> {
@@ -262,9 +286,13 @@ class BillingRepository(
                     null -> false
                     else -> owned?.vip == true
                 }
+                launching?.let { sources.remove(it) }
                 onWorker { if (has && launching != null) succeeded(launching) else _purchase.value = PurchaseUi.Failed }
             }
-            else -> _purchase.value = PurchaseUi.Failed
+            else -> {
+                launching?.let { analytics.log(AnalyticsEvent.purchaseFailed(it, sourceOf(it))) }
+                _purchase.value = PurchaseUi.Failed
+            }
         }
     }
 

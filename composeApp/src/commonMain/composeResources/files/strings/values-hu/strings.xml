@@ -694,4 +694,10 @@
     <string name="intro_body_untimed">Akkor indul, amikor a Megnézem gombra koppintasz. Hagyd ki, ha nem kéred.</string>
     <string name="intro_skip">Kihagyom</string>
     <string name="intro_watch">Megnézem</string>
+    <!-- 1.0.9 "Don't want ads?" sheet (ads-reminder.md, design DR5-DR7). -->
+    <string name="ads_reminder_title">Nem kérsz reklámot?</string>
+    <string name="ads_reminder_ads_line">Az általad választott videók továbbra is önkéntesek.</string>
+    <string name="ads_reminder_vip">VIP megtekintése</string>
+    <string name="ads_reminder_vip_line">Előfizetés: semmi reklám, minden kép, ecset és kitöltés</string>
+    <string name="billing_opening">Google Play megnyitása…</string>
 </resources>

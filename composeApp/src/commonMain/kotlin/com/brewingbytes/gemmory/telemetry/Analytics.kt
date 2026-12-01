@@ -225,26 +225,51 @@ data class AnalyticsEvent(val name: String, val params: Map<String, Any> = empty
         /** The rewarded interstitial's reward was earned. */
         val rewardedIntroWatched = AnalyticsEvent("rewarded_watched", mapOf(PLACEMENT to REWARDED_INTERSTITIAL))
 
-        /** [period]: `weekly` or `yearly`. */
-        fun vipPurchased(period: String) = AnalyticsEvent("vip_purchased", mapOf("period" to period))
+        /**
+         * [period]: `weekly` or `yearly`. [source] (1.0.9): where the purchase was started, `paywall` or `ads_reminder`,
+         * kept from its launch; `unknown` when it settled after the process that launched it was gone.
+         */
+        fun vipPurchased(period: String, source: String = PAYWALL) =
+            AnalyticsEvent("vip_purchased", mapOf("period" to period, SOURCE to source))
 
-        val removeAdsPurchased = AnalyticsEvent("remove_ads_purchased")
+        fun removeAdsPurchased(source: String = PAYWALL) = AnalyticsEvent("remove_ads_purchased", mapOf(SOURCE to source))
 
         /**
          * The paywall opened (1.0.6), the top of the purchase funnel. [source] is what opened it: `gallery` (the VIP
-         * action), `membership` (Settings), or the rewarded sheet's VIP line for `rewarded_picture`, `rewarded_photo`,
-         * `rewarded_colors`, `rewarded_fills` or `streak_repair`. A VIP never sees it, so it is never logged for one.
+         * action), `membership` (Settings), the rewarded sheet's VIP line for `rewarded_picture`, `rewarded_photo`,
+         * `rewarded_colors`, `rewarded_fills` or `streak_repair`, or `ads_reminder` (the 1.0.9 sheet's VIP row). A VIP
+         * never sees it, so it is never logged for one.
          */
         fun paywallShown(source: String) = AnalyticsEvent("paywall_shown", mapOf(SOURCE to source))
 
         /**
          * Play's purchase sheet opened for [product] (1.0.6): `vip_weekly`, `vip_yearly` or `remove_ads`, our own
-         * product ids, never the player's. Then `vip_purchased` / `remove_ads_purchased`, or [purchaseCancelled].
+         * product ids, never the player's. Then `vip_purchased` / `remove_ads_purchased`, [purchaseCancelled] or
+         * [purchaseFailed]. [source] (1.0.9): `paywall` or `ads_reminder`.
          */
-        fun purchaseStarted(product: String) = AnalyticsEvent("purchase_started", mapOf(PRODUCT to product))
+        fun purchaseStarted(product: String, source: String = PAYWALL) =
+            AnalyticsEvent("purchase_started", mapOf(PRODUCT to product, SOURCE to source))
 
         /** The player closed Play's purchase sheet for [product] without buying (1.0.6). */
-        fun purchaseCancelled(product: String) = AnalyticsEvent("purchase_cancelled", mapOf(PRODUCT to product))
+        fun purchaseCancelled(product: String, source: String = PAYWALL) =
+            AnalyticsEvent("purchase_cancelled", mapOf(PRODUCT to product, SOURCE to source))
+
+        /** Play couldn't start or finish the purchase of [product] (1.0.9, eng D2): the "You weren't charged" line. */
+        fun purchaseFailed(product: String, source: String = PAYWALL) =
+            AnalyticsEvent("purchase_failed", mapOf(PRODUCT to product, SOURCE to source))
+
+        /**
+         * The "Don't want ads?" sheet showed after a pop-up ad (1.0.9): once a day at most. [rows] is `both`, or
+         * `vip_only` when Play offers no Remove ads.
+         */
+        fun adsReminderSeen(rows: String) = AnalyticsEvent("ads_reminder_seen", mapOf("rows" to rows))
+
+        /**
+         * The sheet closed without a purchase that went through (1.0.9, eng D2): [how] is `not_now`, `dismiss` (swipe,
+         * scrim or back), `after_failed` (closed after Play's error line), `after_pending` (closed while Play holds a
+         * pending payment) or `left` (another screen took the gallery). Values: AdsReminderClose.
+         */
+        fun adsReminderClosed(how: String) = AnalyticsEvent("ads_reminder_closed", mapOf("how" to how))
 
         /**
          * A time-lapse was encoded (not a cached re-share): how long it took on this phone and how it ended (eng
@@ -266,6 +291,11 @@ data class AnalyticsEvent(val name: String, val params: Map<String, Any> = empty
         const val PLACEMENT = "placement"
         const val AMOUNT = "amount"
         const val REWARDED_INTERSTITIAL = "rewarded_interstitial"
+
+        /** Purchase sources (1.0.9): the paywall, or the "Don't want ads?" sheet. */
+        const val PAYWALL = "paywall"
+        const val ADS_REMINDER = "ads_reminder"
+        const val UNKNOWN_SOURCE = "unknown"
 
         /** The `tier` user property (D22): what the player has, set after consent; never a user id. */
         const val TIER = "tier"

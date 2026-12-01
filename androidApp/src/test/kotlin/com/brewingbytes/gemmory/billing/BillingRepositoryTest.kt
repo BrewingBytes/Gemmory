@@ -20,6 +20,7 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -270,7 +271,7 @@ class BillingRepositoryTest {
         client.updates.emit(PurchaseUpdate(BillingCode.OK, client.owned))
         assertEquals(Notice.ADS_OFF, r.notice.value)
         assertEquals(Membership.ADS_REMOVED, r.membership.value)
-        assertEquals(listOf(AnalyticsEvent.purchaseStarted(Products.REMOVE_ADS), AnalyticsEvent.removeAdsPurchased), events)
+        assertEquals(listOf(AnalyticsEvent.purchaseStarted(Products.REMOVE_ADS), AnalyticsEvent.removeAdsPurchased()), events)
     }
 
     @Test
@@ -339,7 +340,92 @@ class BillingRepositoryTest {
         assertEquals(listOf("t-remove_ads"), client.acknowledged)
         assertEquals(Notice.ADS_OFF, r.notice.value)
         assertEquals(PurchaseUi.Succeeded(Products.REMOVE_ADS), r.purchase.value)
-        assertEquals(listOf(AnalyticsEvent.purchaseStarted(Products.REMOVE_ADS), AnalyticsEvent.removeAdsPurchased), events, "counted once Play confirms it")
+        assertEquals(listOf(AnalyticsEvent.purchaseStarted(Products.REMOVE_ADS), AnalyticsEvent.removeAdsPurchased()), events, "counted once Play confirms it")
+    }
+
+    /** 1.0.9 (eng R2-1/R3-3): the source rides from the launch to the purchase, a pending one included. */
+    @Test
+    fun aPurchaseKeepsTheSourceItWasStartedFrom() = runTest(UnconfinedTestDispatcher()) {
+        val r = repository()
+        r.buy(ACTIVITY, Products.REMOVE_ADS, AnalyticsEvent.ADS_REMINDER)
+        val pending = purchase(Products.REMOVE_ADS, state = PurchaseState.PENDING, acknowledged = false)
+        client.owned = listOf(pending)
+        client.updates.emit(PurchaseUpdate(BillingCode.OK, listOf(pending)))
+        client.owned = listOf(pending.copy(state = PurchaseState.PURCHASED))
+        r.onForeground()
+        assertEquals(
+            listOf(
+                AnalyticsEvent.purchaseStarted(Products.REMOVE_ADS, AnalyticsEvent.ADS_REMINDER),
+                AnalyticsEvent.removeAdsPurchased(AnalyticsEvent.ADS_REMINDER),
+            ),
+            events,
+        )
+    }
+
+    @Test
+    fun aCancelOrAFailureClearsTheSourceAndAFailureIsLogged() = runTest(UnconfinedTestDispatcher()) {
+        val r = repository()
+        r.buy(ACTIVITY, Products.REMOVE_ADS, AnalyticsEvent.ADS_REMINDER)
+        client.updates.emit(PurchaseUpdate(BillingCode.CANCELLED, emptyList()))
+        client.launchCode = BillingCode.UNAVAILABLE
+        r.buy(ACTIVITY, Products.REMOVE_ADS, AnalyticsEvent.ADS_REMINDER)
+        assertEquals(PurchaseUi.Failed, r.purchase.value)
+        // A purchase that arrives with no launch in this process (bought elsewhere, or after a restart) is `unknown`.
+        client.updates.emit(PurchaseUpdate(BillingCode.OK, listOf(purchase(Products.REMOVE_ADS))))
+        assertEquals(
+            listOf(
+                AnalyticsEvent.purchaseStarted(Products.REMOVE_ADS, AnalyticsEvent.ADS_REMINDER),
+                AnalyticsEvent.purchaseCancelled(Products.REMOVE_ADS, AnalyticsEvent.ADS_REMINDER),
+                AnalyticsEvent.purchaseFailed(Products.REMOVE_ADS, AnalyticsEvent.ADS_REMINDER),
+                AnalyticsEvent.removeAdsPurchased(AnalyticsEvent.UNKNOWN_SOURCE),
+            ),
+            events,
+        )
+    }
+
+    /** 1.0.9 review: the state table's purchase-source cells. */
+    @Test
+    fun aDeclinedPendingPaymentLogsItsFailureWithItsSource() = runTest(UnconfinedTestDispatcher()) {
+        val r = repository()
+        r.buy(ACTIVITY, Products.REMOVE_ADS, AnalyticsEvent.ADS_REMINDER)
+        val p = purchase(Products.REMOVE_ADS, state = PurchaseState.PENDING, acknowledged = false)
+        client.owned = listOf(p)
+        client.updates.emit(PurchaseUpdate(BillingCode.OK, listOf(p)))
+        assertTrue(r.paymentPending(), "a pending payment: no ads sheet for this player")
+        client.owned = emptyList()
+        r.refresh()
+        assertEquals(PurchaseUi.Failed, r.purchase.value)
+        assertFalse(r.paymentPending())
+        assertEquals(AnalyticsEvent.purchaseFailed(Products.REMOVE_ADS, AnalyticsEvent.ADS_REMINDER), events.last())
+    }
+
+    @Test
+    fun aVipPendingThenConfirmedKeepsItsSource() = runTest(UnconfinedTestDispatcher()) {
+        val r = repository()
+        r.buy(ACTIVITY, Products.VIP_YEARLY, AnalyticsEvent.ADS_REMINDER)
+        val p = purchase(Products.VIP_YEARLY, state = PurchaseState.PENDING)
+        client.owned = listOf(p)
+        client.updates.emit(PurchaseUpdate(BillingCode.OK, listOf(p)))
+        client.owned = listOf(p.copy(state = PurchaseState.PURCHASED))
+        r.onForeground()
+        assertEquals(AnalyticsEvent.vipPurchased("yearly", AnalyticsEvent.ADS_REMINDER), events.last())
+    }
+
+    @Test
+    fun aFailedLaunchOrAlreadyOwnedLeavesNoSourceBehind() = runTest(UnconfinedTestDispatcher()) {
+        val r = repository()
+        client.launchCode = BillingCode.NETWORK
+        r.buy(ACTIVITY, Products.VIP_WEEKLY)
+        assertEquals(AnalyticsEvent.purchaseFailed(Products.VIP_WEEKLY, AnalyticsEvent.PAYWALL), events.last())
+
+        client.launchCode = BillingCode.OK
+        r.purchaseHandled()
+        r.buy(ACTIVITY, Products.REMOVE_ADS, AnalyticsEvent.ADS_REMINDER)
+        client.updates.emit(PurchaseUpdate(BillingCode.ALREADY_OWNED, emptyList()))
+        assertEquals(PurchaseUi.Failed, r.purchase.value, "Play doesn't actually list it")
+        // A purchase nobody launched in this process afterwards isn't counted as the sheet's.
+        client.updates.emit(PurchaseUpdate(BillingCode.OK, listOf(purchase(Products.REMOVE_ADS))))
+        assertEquals(AnalyticsEvent.removeAdsPurchased(AnalyticsEvent.UNKNOWN_SOURCE), events.last())
     }
 
     @Test

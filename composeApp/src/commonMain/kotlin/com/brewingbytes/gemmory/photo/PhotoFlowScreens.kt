@@ -121,18 +121,28 @@ fun CropScreen(state: PhotoFlowState, onRatio: (AspectRatio) -> Unit, onView: (C
 }
 
 /** The crop in source pixels for [view]: the frame's ratio, scaled down by zoom, around the clamped center. */
-fun cropRect(source: ImageBitmap, ratio: AspectRatio, view: CropView): IntRect {
+fun cropRect(source: ImageBitmap, ratio: AspectRatio, view: CropView): IntRect = cropRect(source.width, source.height, ratio, view)
+
+/** [cropRect] for a photo of [width] by [height] pixels. */
+fun cropRect(width: Int, height: Int, ratio: AspectRatio, view: CropView): IntRect {
     val frameAspect = ratio.width / ratio.height.toFloat()
     // At zoom 1 the frame covers the photo: the largest rect of the frame's ratio inside it.
-    val baseW = minOf(source.width.toFloat(), source.height * frameAspect)
+    val baseW = minOf(width.toFloat(), height * frameAspect)
     val w = baseW / view.zoom
     val h = w / frameAspect
-    val cx = (view.centerX * source.width).coerceIn(w / 2, source.width - w / 2)
-    val cy = (view.centerY * source.height).coerceIn(h / 2, source.height - h / 2)
+    val cx = clampCenter(view.centerX * width, w / 2, width.toFloat())
+    val cy = clampCenter(view.centerY * height, h / 2, height.toFloat())
     val left = (cx - w / 2).roundToInt().coerceAtLeast(0)
     val top = (cy - h / 2).roundToInt().coerceAtLeast(0)
-    return IntRect(left, top, minOf(source.width, left + w.roundToInt()), minOf(source.height, top + h.roundToInt()))
+    return IntRect(left, top, minOf(width, left + w.roundToInt()), minOf(height, top + h.roundToInt()))
 }
+
+/**
+ * [center] kept so a crop [half] its size each side stays inside [size]. At zoom 1 the crop spans the whole axis, and
+ * `w / frameAspect` can round a hair past it (1.0.7 crash: max 244.99998 < min 245.00002): then it's the middle.
+ */
+private fun clampCenter(center: Float, half: Float, size: Float): Float =
+    if (half * 2 >= size) size / 2 else center.coerceIn(half, size - half)
 
 @Composable
 private fun CropFrame(source: ImageBitmap, ratio: AspectRatio, view: CropView, onView: (CropView) -> Unit) {

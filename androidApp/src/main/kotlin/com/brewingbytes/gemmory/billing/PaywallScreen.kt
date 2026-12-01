@@ -24,6 +24,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -244,26 +245,52 @@ private fun Placeholder() {
     )
 }
 
-/** The quiet "Just remove ads · $X once" row: felt-raised with bone text, the price in mono. */
+/**
+ * The quiet "Remove pop-up ads · $X once" row: felt-raised with bone text, the price in mono. On the paywall a 6dp
+ * button-row with one line; with a [subtitle] (the 1.0.9 "Don't want ads?" sheet, eng D3, design DR4/DR8) an option
+ * row (12dp, at least 64dp tall, left-aligned) with the subtitle in bone 13sp, and [opening] in place of its title while
+ * Play's sheet opens. One TalkBack button either way.
+ */
 @Composable
-private fun RemoveAdsRow(price: Price, enabled: Boolean, onClick: () -> Unit) {
+internal fun RemoveAdsRow(
+    price: Price,
+    enabled: Boolean,
+    subtitle: String? = null,
+    opening: String? = null,
+    tag: String = "paywall-remove-ads",
+    onClick: () -> Unit,
+) {
     val raised = LocalFelt.current.raised
+    val option = subtitle != null
+    val text = if (enabled) GemColors.Bone else GemColors.Bone.copy(alpha = 0.55f)
     Box(
         Modifier
             .fillMaxWidth()
-            .heightIn(min = 48.dp)
-            .clip(RoundedCornerShape(6.dp))
+            .heightIn(min = if (option) 64.dp else 48.dp)
+            .clip(RoundedCornerShape(if (option) 12.dp else 6.dp))
             .background(if (enabled) raised else raised.copy(alpha = 0.55f))
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .semantics { if (opening != null) liveRegion = LiveRegionMode.Polite }
             .padding(horizontal = 16.dp, vertical = 12.dp)
-            .testTag("paywall-remove-ads"),
-        contentAlignment = Alignment.Center,
+            .testTag(tag),
+        contentAlignment = if (option) Alignment.CenterStart else Alignment.Center,
     ) {
-        Text(
-            withFigures(BillingCopy(strings()).removeAds(price), listOf(price.formatted), mono),
-            style = GemType.button,
-            color = if (enabled) GemColors.Bone else GemColors.Bone.copy(alpha = 0.55f),
-        )
+        if (!option) {
+            Text(withFigures(BillingCopy(strings()).removeAds(price), listOf(price.formatted), mono), style = GemType.button, color = text)
+        } else {
+            Column {
+                if (opening != null) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        CircularProgressIndicator(Modifier.size(16.dp), color = GemColors.Bone, strokeWidth = 2.dp)
+                        Spacer(Modifier.width(8.dp))
+                        Text(opening, style = GemType.button, color = GemColors.Bone)
+                    }
+                } else {
+                    Text(withFigures(BillingCopy(strings()).removeAds(price), listOf(price.formatted), mono), style = GemType.button, color = text)
+                }
+                Text(subtitle, style = GemType.label, color = text)
+            }
+        }
     }
 }
 

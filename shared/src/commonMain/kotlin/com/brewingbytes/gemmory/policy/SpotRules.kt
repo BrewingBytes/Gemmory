@@ -27,6 +27,9 @@ object SpotRules {
     /** Today's gift popup opened (or was dismissed) on [day]: once a day (DR-D5). */
     fun giftPopupId(day: Long): String = "gift-popup-$day"
 
+    /** The "Don't want ads?" sheet showed on [day] (1.0.9, ads-reminder.md): once a local day. */
+    fun adsReminderId(day: Long): String = "ads-reminder-$day"
+
     /** "Same again" pays once per 5-day spin, [spinIndex] being the spins used once it landed. */
     fun againId(spinIndex: Int): String = "again-$spinIndex"
 

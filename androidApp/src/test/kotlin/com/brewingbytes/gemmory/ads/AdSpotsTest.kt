@@ -14,6 +14,7 @@ import com.brewingbytes.gemmory.telemetry.Analytics
 import com.brewingbytes.gemmory.telemetry.AnalyticsEvent
 import com.brewingbytes.gemmory.timelapse.EncodeState
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.test.TestScope
@@ -23,9 +24,12 @@ import kotlinx.datetime.TimeZone
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.util.concurrent.Executors
+import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
@@ -86,6 +90,18 @@ class AdSpotsTest {
             return true
         }
 
+        /** 1.0.9: [watch] FAILED reports a close without a show. */
+        override fun showInterstitial(activity: Activity, onShown: () -> Unit, onClosed: (played: Boolean) -> Unit): Boolean {
+            if (!interstitialLoaded) return false
+            if (watch == Watch.FAILED) {
+                onClosed(false)
+                return true
+            }
+            showInterstitial(activity, onShown)
+            onClosed(true)
+            return true
+        }
+
         override fun want(slot: AdSlot) {
             wanted += slot
         }
@@ -94,7 +110,10 @@ class AdSpotsTest {
             wanted -= slot
         }
 
+        var showThread: String? = null
+
         override fun showSlot(activity: Activity, slot: AdSlot, onEarned: () -> Unit, onClosed: (shown: Boolean) -> Unit): Boolean {
+            showThread = Thread.currentThread().name
             if (slot !in ready.value) return false
             ready.value -= slot
             shown += slot.name
@@ -228,7 +247,7 @@ class AdSpotsTest {
         val gateway = FakeGateway()
         repeat(2) { m.onPictureFinished() }
         var bonus = false
-        val ads = Interstitials(m, gateway, { EncodeState.Idle }, analytics, { bonus }, log = {})
+        val ads = Interstitials(m, gateway, { EncodeState.Idle }, analytics, { bonus }, log = {}, main = EmptyCoroutineContext, now = { 0L })
         ads.onFreshCompletion()
         assertTrue(AdSlot.REWARDED_INTERSTITIAL in gateway.wanted)
 
@@ -236,7 +255,7 @@ class AdSpotsTest {
         assertEquals(ReturnAd.INTRO, ads.onLeftFreshCompletion(FAKE_ACTIVITY, ref))
         assertTrue(gateway.shown.isEmpty(), "the shell shows the intro, nothing plays yet")
         ads.introShown()
-        assertEquals(SpotRules.BONUS_FILLS, ads.playIntro(FAKE_ACTIVITY))
+        assertEquals(IntroOutcome.WATCHED, ads.playIntro(FAKE_ACTIVITY))
         assertEquals(1, m.inventory.value.fills)
 
         now += 9 * 60_000
@@ -252,16 +271,100 @@ class AdSpotsTest {
         assertEquals(ReturnAd.NONE, ads.onLeftFreshCompletion(FAKE_ACTIVITY, ref), "a bonus watched on that screen blocks both")
     }
 
+    /**
+     * 1.0.9 ads reminder (ads-reminder.md, design DR2/DR3, eng O1): only an ad that really played raises it; the gallery
+     * decides once; a shown sheet uses the day, one not shown keeps it; a stale close never shows; the reward comes back.
+     */
+    @Test
+    fun aPopUpAdThatPlayedRaisesTheReminderOnceADay() = runTest(UnconfinedTestDispatcher()) {
+        monetization()
+        val m = monetization()
+        val gateway = FakeGateway()
+        repeat(2) { m.onPictureFinished() }
+        var elapsed = 0L
+        var pricesAsked = 0
+        val ads = Interstitials(
+            m, gateway, { EncodeState.Idle }, analytics, log = {}, main = EmptyCoroutineContext,
+            preparePrices = { pricesAsked++ }, now = { elapsed },
+        )
+        ads.onFreshCompletion()
+        assertEquals(1, pricesAsked, "prices load with the pop-up ad's preload (DR2)")
+
+        assertEquals(ReturnAd.INTERSTITIAL, ads.onLeftFreshCompletion(FAKE_ACTIVITY, ref))
+        assertEquals(null, ads.adClosed.value?.reward)
+        assertEquals(ReminderTurn(sheet = false, reward = null), ads.takeReminder(pricesReady = false, free = true), "no prices yet: no sheet")
+        assertNull(ads.takeReminder(pricesReady = true, free = true), "taken once")
+
+        // The day wasn't used: the next ad's close shows it.
+        now += 11 * 60_000
+        assertEquals(ReturnAd.INTERSTITIAL, ads.onLeftFreshCompletion(FAKE_ACTIVITY, ref))
+        assertEquals(ReminderTurn(sheet = true, reward = null), ads.takeReminder(pricesReady = true, free = true))
+
+        // Once a day: an intro watched later today pays and leads with its reward, but no sheet.
+        gateway.ready.value = setOf(AdSlot.REWARDED_INTERSTITIAL)
+        assertEquals(IntroOutcome.WATCHED, ads.playIntro(FAKE_ACTIVITY))
+        assertEquals(ReminderTurn(sheet = false, reward = SpotRules.BONUS_FILLS), ads.takeReminder(pricesReady = true, free = true))
+
+        // Tomorrow: again, unless the close is stale (the app was away) or the player isn't Free.
+        now += 24 * 60 * 60_000L
+        gateway.ready.value = setOf(AdSlot.REWARDED_INTERSTITIAL)
+        ads.playIntro(FAKE_ACTIVITY)
+        elapsed += Interstitials.REMINDER_FRESH_MS + 1
+        assertEquals(false, ads.takeReminder(pricesReady = true, free = true)?.sheet, "a stale close never shows (O1)")
+        gateway.ready.value = setOf(AdSlot.REWARDED_INTERSTITIAL)
+        ads.playIntro(FAKE_ACTIVITY)
+        assertEquals(false, ads.takeReminder(pricesReady = true, free = false)?.sheet, "VIP or Remove ads by now: no sheet")
+        gateway.ready.value = setOf(AdSlot.REWARDED_INTERSTITIAL)
+        ads.playIntro(FAKE_ACTIVITY)
+        assertEquals(true, ads.takeReminder(pricesReady = true, free = true)?.sheet, "neither of those used the day")
+    }
+
+    @Test
+    fun anAdThatNeverPlayedRaisesNoReminder() = runTest(UnconfinedTestDispatcher()) {
+        monetization()
+        val m = monetization()
+        val gateway = FakeGateway()
+        repeat(2) { m.onPictureFinished() }
+        val ads = Interstitials(m, gateway, { EncodeState.Idle }, analytics, log = {}, main = EmptyCoroutineContext, now = { 0L })
+        gateway.watch = Watch.FAILED
+        assertEquals(ReturnAd.INTERSTITIAL, ads.onLeftFreshCompletion(FAKE_ACTIVITY, ref))
+        assertNull(ads.adClosed.value, "a failed interstitial show")
+        gateway.ready.value = setOf(AdSlot.REWARDED_INTERSTITIAL)
+        assertEquals(IntroOutcome.FAILED, ads.playIntro(FAKE_ACTIVITY))
+        assertNull(ads.adClosed.value, "a failed intro video")
+        gateway.watch = Watch.CLOSED_EARLY
+        gateway.ready.value = setOf(AdSlot.REWARDED_INTERSTITIAL)
+        assertEquals(IntroOutcome.CLOSED_EARLY, ads.playIntro(FAKE_ACTIVITY))
+        assertEquals(AdClosed(0L, reward = null), ads.adClosed.value, "closed early: it played, no reward")
+    }
+
+    /** 1.0.8: the shell plays the intro from the app's background scope; AdMob throws unless it's shown on main. */
+    @Test
+    fun theIntroIsShownOnTheMainThreadWhoeverCallsIt() = runTest(UnconfinedTestDispatcher()) {
+        monetization()
+        val m = monetization()
+        val gateway = FakeGateway()
+        val main = Executors.newSingleThreadExecutor { Thread(it, "fake-main") }
+        try {
+            val ads = Interstitials(m, gateway, { EncodeState.Idle }, analytics, log = {}, main = main.asCoroutineDispatcher(), now = { 0L })
+            gateway.ready.value = setOf(AdSlot.REWARDED_INTERSTITIAL)
+            assertEquals(IntroOutcome.WATCHED, ads.playIntro(FAKE_ACTIVITY))
+            assertEquals("fake-main", gateway.showThread)
+        } finally {
+            main.shutdown()
+        }
+    }
+
     @Test
     fun anIntroClosedEarlyPaysNothingAndRemoveAdsSeesNeither() = runTest(UnconfinedTestDispatcher()) {
         monetization()
         val m = monetization()
         val gateway = FakeGateway()
         repeat(2) { m.onPictureFinished() }
-        val ads = Interstitials(m, gateway, { EncodeState.Idle }, analytics, log = {})
+        val ads = Interstitials(m, gateway, { EncodeState.Idle }, analytics, log = {}, main = EmptyCoroutineContext, now = { 0L })
         gateway.ready.value = setOf(AdSlot.REWARDED_INTERSTITIAL)
         gateway.watch = Watch.CLOSED_EARLY
-        assertEquals(null, ads.playIntro(FAKE_ACTIVITY))
+        assertEquals(IntroOutcome.CLOSED_EARLY, ads.playIntro(FAKE_ACTIVITY))
         assertEquals(0, m.inventory.value.fills)
 
         entitlements.value = Entitlements(removeAds = true)
@@ -344,7 +447,7 @@ class AdSpotsTest {
         val gateway = FakeGateway()
         val spots = spots(m, gateway)
         repeat(2) { m.onPictureFinished() }
-        val ads = Interstitials(m, gateway, { EncodeState.Idle }, analytics, spots::takeBonusWatched, log = {})
+        val ads = Interstitials(m, gateway, { EncodeState.Idle }, analytics, spots::takeBonusWatched, log = {}, now = { 0L })
         ads.onFreshCompletion()
         gateway.ready.value = setOf(AdSlot.BONUS)
         assertIs<SpotOutcome.Granted>(spots.playBonus(ref))

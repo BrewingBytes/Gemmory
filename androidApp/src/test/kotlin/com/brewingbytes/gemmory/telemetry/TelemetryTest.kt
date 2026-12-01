@@ -306,12 +306,16 @@ class TelemetryTest {
         assertEquals(AnalyticsEvent("rewarded_offer_seen", mapOf("placement" to "rewarded_interstitial")), AnalyticsEvent.rewardedIntroShown)
         assertEquals(AnalyticsEvent("rewarded_offered", mapOf("placement" to "rewarded_interstitial")), AnalyticsEvent.rewardedIntroStarted)
         assertEquals(AnalyticsEvent("rewarded_watched", mapOf("placement" to "rewarded_interstitial")), AnalyticsEvent.rewardedIntroWatched)
-        assertEquals(AnalyticsEvent("vip_purchased", mapOf("period" to "weekly")), AnalyticsEvent.vipPurchased("weekly"))
-        assertEquals(AnalyticsEvent("remove_ads_purchased"), AnalyticsEvent.removeAdsPurchased)
+        assertEquals(AnalyticsEvent("vip_purchased", mapOf("period" to "weekly", "source" to "paywall")), AnalyticsEvent.vipPurchased("weekly"))
+        assertEquals(AnalyticsEvent("remove_ads_purchased", mapOf("source" to "ads_reminder")), AnalyticsEvent.removeAdsPurchased("ads_reminder"))
         // 1.0.6: the purchase funnel, by product id and paywall source only.
         assertEquals(AnalyticsEvent("paywall_shown", mapOf("source" to "rewarded_fills")), AnalyticsEvent.paywallShown("rewarded_fills"))
-        assertEquals(AnalyticsEvent("purchase_started", mapOf("product" to "vip_yearly")), AnalyticsEvent.purchaseStarted("vip_yearly"))
-        assertEquals(AnalyticsEvent("purchase_cancelled", mapOf("product" to "remove_ads")), AnalyticsEvent.purchaseCancelled("remove_ads"))
+        assertEquals(AnalyticsEvent("purchase_started", mapOf("product" to "vip_yearly", "source" to "paywall")), AnalyticsEvent.purchaseStarted("vip_yearly"))
+        assertEquals(AnalyticsEvent("purchase_cancelled", mapOf("product" to "remove_ads", "source" to "paywall")), AnalyticsEvent.purchaseCancelled("remove_ads"))
+        // 1.0.9: the ads reminder's funnel (ads-reminder.md, Premise 5 and eng D2).
+        assertEquals(AnalyticsEvent("purchase_failed", mapOf("product" to "remove_ads", "source" to "ads_reminder")), AnalyticsEvent.purchaseFailed("remove_ads", "ads_reminder"))
+        assertEquals(AnalyticsEvent("ads_reminder_seen", mapOf("rows" to "both")), AnalyticsEvent.adsReminderSeen("both"))
+        assertEquals(AnalyticsEvent("ads_reminder_closed", mapOf("how" to "not_now")), AnalyticsEvent.adsReminderClosed("not_now"))
         // #29: a photo canvas carries its color choice; a picture has none.
         assertEquals(AnalyticsEvent("photo_canvas_started", mapOf("colors" to "fewer")), AnalyticsEvent.photoCanvasStarted(ColorChoice.FEWER))
         assertEquals(
