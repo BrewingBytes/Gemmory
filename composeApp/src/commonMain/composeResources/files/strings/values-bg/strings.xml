@@ -694,4 +694,10 @@
     <string name="intro_body_untimed">Започва, когато докоснеш „Гледай сега“. Пропусни, ако не искаш.</string>
     <string name="intro_skip">Пропусни</string>
     <string name="intro_watch">Гледай сега</string>
+    <!-- 1.0.9 "Don't want ads?" sheet (ads-reminder.md, design DR5-DR7). -->
+    <string name="ads_reminder_title">Не искаш реклами?</string>
+    <string name="ads_reminder_ads_line">Видеата, които избираш, остават по желание.</string>
+    <string name="ads_reminder_vip">Виж VIP</string>
+    <string name="ads_reminder_vip_line">Абонамент: никакви реклами, всички картини, четка и запълване</string>
+    <string name="billing_opening">Google Play се отваря…</string>
 </resources>

@@ -867,7 +867,14 @@ class GemmoryApp : Application() {
     /** The spots and the interstitial check, on the current [ads] and [monetization] (1.0.7). */
     private fun newAdSpots() {
         adSpots = AndroidAdSpots(monetization, ads, resumedActivity::current, analytics, CoroutineScope(SupervisorJob() + Dispatchers.Main))
-        interstitials = Interstitials(monetization, ads, { ref -> encodes.state(ref).value }, analytics, adSpots::takeBonusWatched)
+        interstitials = Interstitials(
+            monetization,
+            ads,
+            { ref -> encodes.state(ref).value },
+            analytics,
+            adSpots::takeBonusWatched,
+            preparePrices = { billing.loadPrices() },
+        )
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)

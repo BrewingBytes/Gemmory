@@ -742,4 +742,10 @@
     <string name="intro_body_untimed">Începe când atingi Urmărește acum. Sari peste dacă preferi.</string>
     <string name="intro_skip">Sari peste</string>
     <string name="intro_watch">Urmărește acum</string>
+    <!-- 1.0.9 "Don't want ads?" sheet (ads-reminder.md, design DR5-DR7). -->
+    <string name="ads_reminder_title">Nu vrei reclame?</string>
+    <string name="ads_reminder_ads_line">Videoclipurile pe care le alegi rămân opționale.</string>
+    <string name="ads_reminder_vip">Vezi VIP</string>
+    <string name="ads_reminder_vip_line">Abonament: deloc reclame, toate imaginile, pensula și umplerea</string>
+    <string name="billing_opening">Se deschide Google Play…</string>
 </resources>

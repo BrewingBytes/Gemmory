@@ -743,4 +743,10 @@
     <string name="intro_body_untimed">Começa quando você toca em Assistir agora. Pule se preferir.</string>
     <string name="intro_skip">Pular</string>
     <string name="intro_watch">Assistir agora</string>
+    <!-- 1.0.9 "Don't want ads?" sheet (ads-reminder.md, design DR5-DR7). -->
+    <string name="ads_reminder_title">Não quer anúncios?</string>
+    <string name="ads_reminder_ads_line">Os vídeos que você escolher continuam opcionais.</string>
+    <string name="ads_reminder_vip">Ver o VIP</string>
+    <string name="ads_reminder_vip_line">Assinatura: nenhum anúncio, todas as imagens, pincel e preenchimento</string>
+    <string name="billing_opening">Abrindo o Google Play…</string>
 </resources>

@@ -94,6 +94,13 @@ interface AdGateway {
     /** Shows a loaded interstitial; false (skipped silently) when none is loaded, e.g. no fill. */
     fun showInterstitial(activity: Activity, onShown: () -> Unit): Boolean
 
+    /**
+     * [showInterstitial] that also reports the close (1.0.9): [onClosed] once the ad is gone, `played = true` only when
+     * it was dismissed after it really showed. Fakes keep the default, which never reports one.
+     */
+    fun showInterstitial(activity: Activity, onShown: () -> Unit, onClosed: (played: Boolean) -> Unit): Boolean =
+        showInterstitial(activity, onShown)
+
     /** A full-screen ad is showing, from its show until it's dismissed or fails to show: the music pauses (T42). */
     val fullScreen: StateFlow<Boolean> get() = NO_FULL_SCREEN
 
@@ -372,18 +379,26 @@ class AdMobGateway(
         })
     }
 
-    override fun showInterstitial(activity: Activity, onShown: () -> Unit): Boolean {
+    override fun showInterstitial(activity: Activity, onShown: () -> Unit): Boolean = showInterstitial(activity, onShown) { }
+
+    override fun showInterstitial(activity: Activity, onShown: () -> Unit, onClosed: (played: Boolean) -> Unit): Boolean {
         val ad = freshInterstitial() ?: return false
         interstitial = null
+        var showed = false
         ad.fullScreenContentCallback = object : FullScreenContentCallback() {
-            override fun onAdShowedFullScreenContent() = onShown()
+            override fun onAdShowedFullScreenContent() {
+                showed = true
+                onShown()
+            }
 
             override fun onAdDismissedFullScreenContent() {
                 _fullScreen.value = false
+                onClosed(showed)
             }
 
             override fun onAdFailedToShowFullScreenContent(error: AdError) {
                 _fullScreen.value = false
+                onClosed(false)
             }
         }
         _fullScreen.value = true

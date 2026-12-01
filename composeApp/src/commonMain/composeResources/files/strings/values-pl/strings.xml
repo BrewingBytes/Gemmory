@@ -790,4 +790,10 @@
     <string name="intro_body_untimed">Zacznie się, gdy dotkniesz Obejrzyj teraz. Pomiń, jeśli wolisz.</string>
     <string name="intro_skip">Pomiń</string>
     <string name="intro_watch">Obejrzyj teraz</string>
+    <!-- 1.0.9 "Don't want ads?" sheet (ads-reminder.md, design DR5-DR7). -->
+    <string name="ads_reminder_title">Nie chcesz reklam?</string>
+    <string name="ads_reminder_ads_line">Filmy, które wybierasz, pozostają opcjonalne.</string>
+    <string name="ads_reminder_vip">Zobacz VIP</string>
+    <string name="ads_reminder_vip_line">Subskrypcja: zero reklam, wszystkie obrazy, pędzel i wypełnianie</string>
+    <string name="billing_opening">Otwieranie Google Play…</string>
 </resources>

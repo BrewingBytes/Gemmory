@@ -694,4 +694,10 @@
     <string name="intro_body_untimed">Şimdi izle\'ye dokunduğunda başlar. İstemezsen geç.</string>
     <string name="intro_skip">Geç</string>
     <string name="intro_watch">Şimdi izle</string>
+    <!-- 1.0.9 "Don't want ads?" sheet (ads-reminder.md, design DR5-DR7). -->
+    <string name="ads_reminder_title">Reklam istemiyor musun?</string>
+    <string name="ads_reminder_ads_line">Seçtiğin videolar isteğe bağlı kalır.</string>
+    <string name="ads_reminder_vip">VIP\'i gör</string>
+    <string name="ads_reminder_vip_line">Abonelik: hiç reklam yok, tüm resimler, fırça ve doldurma</string>
+    <string name="billing_opening">Google Play açılıyor…</string>
 </resources>

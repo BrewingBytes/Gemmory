@@ -121,10 +121,11 @@ impression-level ad revenue (AdMob → Settings). Like every event, it covers co
 
 | Step | Event | Params |
 |---|---|---|
-| Saw the paywall | `paywall_shown` | `source`: `gallery`, `membership`, `rewarded_picture`, `rewarded_photo`, `rewarded_colors`, `rewarded_fills`, `streak_repair` |
-| Opened Play's sheet | `purchase_started` | `product`: `vip_weekly`, `vip_yearly`, `remove_ads` |
-| Closed it without buying | `purchase_cancelled` | `product` |
-| Bought | `vip_purchased` (`period`) / `remove_ads_purchased` | |
+| Saw the paywall | `paywall_shown` | `source`: `gallery`, `membership`, `rewarded_picture`, `rewarded_photo`, `rewarded_colors`, `rewarded_fills`, `streak_repair`, `ads_reminder` (1.0.9) |
+| Opened Play's sheet | `purchase_started` | `product`: `vip_weekly`, `vip_yearly`, `remove_ads`; `source` (1.0.9): `paywall` or `ads_reminder` |
+| Closed it without buying | `purchase_cancelled` | `product`, `source` |
+| Play couldn't finish it (1.0.9) | `purchase_failed` | `product`, `source` |
+| Bought | `vip_purchased` (`period`) / `remove_ads_purchased` | `source` (1.0.9): where it was started; `unknown` when it settled after the process that started it was gone |
 
 Read it as rates: started ÷ shown is the paywall's pull (prices, copy), bought ÷ started is Play's checkout. Which
 `source` converts best says where VIP belongs. Firebase's own `in_app_purchase` carries the price; ours carry the step.
@@ -191,3 +192,24 @@ Plan `docs/designs/gemmory-ios.md` (eng D18, D26, R3-6). iOS sends the same even
 ## Checking that the events arrive
 
 A fresh install of the `perf` build built with `-Pgemmory.firebaseInPerf=true`, with DebugView on (README → debug build switches), should show, in order: `first_launch` → `canvas_started` → `first_gem` → `day_played` → `canvas_finished` → `share_tapped` → `share_completed`. A second launch, an upgrade or a restored phone shows neither `first_launch` nor `first_gem`. The T46 PR (#133) has the first run of this check.
+
+## The "Don't want ads?" sheet (1.0.9)
+
+ads-reminder.md (office hours, eng and design reviews). Once a day after a pop-up ad that really played, Free players see
+two offers: Remove pop-up ads (Play's one-time purchase, straight from the sheet) and See VIP (the paywall).
+
+| Step | Event | Params |
+|---|---|---|
+| The sheet showed | `ads_reminder_seen` | `rows`: `both` or `vip_only` |
+| Closed without buying | `ads_reminder_closed` | `how`: `not_now`, `dismiss` (swipe, scrim or back), `after_failed`, `after_pending`, `left` |
+| VIP row | `paywall_shown` | `source` = `ads_reminder`; a VIP bought there carries `source` = `ads_reminder` |
+| Remove-ads row | `purchase_started` → `remove_ads_purchased` / `purchase_cancelled` / `purchase_failed` | `source` = `ads_reminder` |
+
+`source` is already an event-scoped custom dimension (it covers every event that sends it); register `rows` and `how`
+before 1.0.9 ships. **Success line** (eng D5): 30 days after 1.0.9 reaches production, at least 3 `vip_purchased` or
+`remove_ads_purchased` with `source` = `ads_reminder` shows the route works; keep the sheet if total purchases per player
+who saw a pop-up ad (`interstitial_shown` + `rewarded_offered` with placement `rewarded_interstitial`, which includes
+failed starts) don't fall against the 30 days before, and reviews citing ads or nagging don't rise. Check the counts
+against Play Console orders (consented players only, so a lower bound). With under 100 weekly players this can't prove
+extra sales, only that the sheet works and doesn't hurt.
+

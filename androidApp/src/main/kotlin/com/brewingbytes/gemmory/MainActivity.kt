@@ -40,14 +40,18 @@ import com.brewingbytes.gemmory.ads.RewardTarget
 import com.brewingbytes.gemmory.ads.RewardedEvent
 import com.brewingbytes.gemmory.ads.RewardedSheet
 import com.brewingbytes.gemmory.ads.RewardedViewModel
+import com.brewingbytes.gemmory.billing.AdsReminderClose
+import com.brewingbytes.gemmory.billing.AdsReminderSheet
 import com.brewingbytes.gemmory.billing.BillingCopy
 import com.brewingbytes.gemmory.billing.PaywallScreen
+import com.brewingbytes.gemmory.billing.PricesUi
 import com.brewingbytes.gemmory.billing.subscriptionPage
 import com.brewingbytes.gemmory.converter.PhotoFlowRules
 import com.brewingbytes.gemmory.converter.PreviewPrimary
 import com.brewingbytes.gemmory.gallery.INVENTORY_TAG
 import com.brewingbytes.gemmory.gallery.VIP_ACTION_TAG
 import com.brewingbytes.gemmory.policy.Membership
+import com.brewingbytes.gemmory.policy.Products
 import com.brewingbytes.gemmory.policy.Allowance
 import com.brewingbytes.gemmory.policy.EarnSource
 import com.brewingbytes.gemmory.policy.GalleryReturn
@@ -84,8 +88,9 @@ import com.brewingbytes.gemmory.reminder.Reminders
 import com.brewingbytes.gemmory.settings.MEMBERSHIP_TAG
 import com.brewingbytes.gemmory.settings.SettingsScreen
 import com.brewingbytes.gemmory.ui.GemmoryTheme
-import kotlinx.coroutines.async
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import android.media.AudioManager
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -211,6 +216,8 @@ class MainActivity : ComponentActivity() {
 
         // Where TalkBack focus goes back to when the paywall closes: what opened it.
         var paywallTrigger by rememberSaveable { mutableStateOf<String?>(null) }
+        // Where the paywall's purchase counts as started (1.0.9): `ads_reminder` when the sheet's VIP row opened it.
+        var paywallSource by rememberSaveable { mutableStateOf(AnalyticsEvent.PAYWALL) }
 
         /**
          * "VIP", Membership and the rewarded sheet's VIP texts (design D3, D6): the paywall, or Play's subscription
@@ -225,6 +232,7 @@ class MainActivity : ComponentActivity() {
                 return
             }
             paywallTrigger = trigger
+            paywallSource = if (source == AnalyticsEvent.ADS_REMINDER) AnalyticsEvent.ADS_REMINDER else AnalyticsEvent.PAYWALL
             app.billing.purchaseHandled()
             app.billing.loadPrices()
             stack.push(Route.Paywall)
@@ -264,6 +272,9 @@ class MainActivity : ComponentActivity() {
         var reviewing by remember { mutableStateOf(false) }
         // The rewarded interstitial's intro (1.0.7, DR-D13) is the return's ad: up while it shows.
         var intro by rememberSaveable { mutableStateOf(false) }
+        // The "Don't want ads?" sheet (1.0.9, ads-reminder.md): up while it shows, with the reward line it leads with.
+        var adsReminder by rememberSaveable { mutableStateOf(false) }
+        var adsReminderLead by rememberSaveable { mutableStateOf<String?>(null) }
         val words = LocalWords.current
         // The fresh finish whose return chain waits behind its streak celebration (#101), as a canvas key.
         var pendingChain by rememberSaveable { mutableStateOf<String?>(null) }
@@ -380,7 +391,7 @@ class MainActivity : ComponentActivity() {
                         celebrateLate()
                         // Play Games' turn (T45): a visit that isn't a fresh-finish return, with nothing pushed or shown
                         // over it and no reminder or widget tap about to open something over it (a cold start from one).
-                        val clear = stack.top == Route.Gallery && reminderAsk == null && !reviewing && rewarded.ui == null &&
+                        val clear = stack.top == Route.Gallery && reminderAsk == null && !reviewing && rewarded.ui == null && !adsReminder &&
                             reminderTap == null && !widgetTap
                         if (clear) app.onGalleryVisit(finishReturn)
                     }
@@ -462,7 +473,41 @@ class MainActivity : ComponentActivity() {
         // reminder ask, Play's review sheet (T39) or rewarded sheet has closed.
         val musicPlaying by app.music.playing.collectAsStateWithLifecycle()
         var musicChip by remember { mutableStateOf(false) }
-        val sheetUp = reminderAsk != null || reviewing || rewarded.ui != null || intro
+        val sheetUp = reminderAsk != null || reviewing || rewarded.ui != null || intro || adsReminder
+
+        // After a pop-up ad that really played (1.0.9, design DR2): decided once, when the gallery is back and the intro
+        // sheet is gone. The sheet shows when Interstitials allows it and Play's prices are already here; the intro's
+        // reward leads the sheet (DR3), or is the usual gallery line when it doesn't show.
+        val adClosed by app.interstitials.adClosed.collectAsStateWithLifecycle()
+        LaunchedEffect(adClosed, top == Route.Gallery, intro) {
+            if (adClosed == null || top != Route.Gallery || intro) return@LaunchedEffect
+            val prices = app.billing.prices.value
+            // A payment still pending in this process isn't "ads off" yet, but its player has decided (review).
+            val free = !entitlements.adsRemoved && membership != Membership.VIP_UNCONFIRMED && !app.billing.paymentPending()
+            // NonCancellable: a recomposition mid-decision must not lose a turn whose day is already marked (review).
+            val turn = withContext(NonCancellable) {
+                app.interstitials.takeReminder(pricesReady = prices is PricesUi.Ready, free = free)
+            } ?: return@LaunchedEffect
+            val rewardLine = turn.reward?.result(words)
+            if (turn.sheet) {
+                app.billing.purchaseHandled()
+                adsReminderLead = rewardLine
+                adsReminder = true
+                val both = (prices as? PricesUi.Ready)?.prices?.removeAds != null
+                app.analytics.log(AnalyticsEvent.adsReminderSeen(if (both) "both" else "vip_only"))
+            } else if (rewardLine != null) {
+                galleryNotice = rewardLine
+            }
+        }
+        // The sheet belongs to that gallery moment: another screen taking the gallery closes it (review), and one
+        // restored after a process death goes if ads are off by now.
+        LaunchedEffect(adsReminder, top == Route.Gallery, entitlements.adsRemoved) {
+            if (!adsReminder) return@LaunchedEffect
+            if (top != Route.Gallery || entitlements.adsRemoved) {
+                adsReminder = false
+                app.analytics.log(AnalyticsEvent.adsReminderClosed(AdsReminderClose.LEFT))
+            }
+        }
         LaunchedEffect(top == Route.Gallery, musicPlaying, sheetUp) {
             if (top != Route.Gallery) {
                 musicChip = false
@@ -517,12 +562,34 @@ class MainActivity : ComponentActivity() {
                         fills = Inventory.FILLS_PER_BONUS,
                         onWatch = {
                             intro = false
-                            // The reward is granted in the app's scope, so a recreated Activity can't drop it (review); the
-                            // gallery line (DR-D15) shows when this screen is still here.
-                            val granted = app.appScope.async { app.interstitials.playIntro(this@MainActivity) }
-                            scope.launch { granted.await()?.let { galleryNotice = it.result(words) } }
+                            // The reward is granted in the app's scope, so a recreated Activity can't drop it (review); its
+                            // line comes back through Interstitials.adClosed: in the ads sheet, or the gallery (1.0.9, DR3).
+                            app.appScope.launch { app.interstitials.playIntro(this@MainActivity) }
                         },
                         onSkip = { intro = false },
+                    )
+                }
+                if (adsReminder) {
+                    val prices by app.billing.prices.collectAsStateWithLifecycle()
+                    val purchase by app.billing.purchase.collectAsStateWithLifecycle()
+                    AdsReminderSheet(
+                        lead = adsReminderLead,
+                        removeAdsPrice = (prices as? PricesUi.Ready)?.prices?.removeAds?.takeIf { !entitlements.removeAds },
+                        purchase = purchase,
+                        onRemoveAds = {
+                            app.billing.purchaseHandled()
+                            app.billing.buy(this@MainActivity, Products.REMOVE_ADS, AnalyticsEvent.ADS_REMINDER)
+                        },
+                        onVip = {
+                            adsReminder = false
+                            openVip(VIP_ACTION_TAG, AnalyticsEvent.ADS_REMINDER)
+                        },
+                        onClose = { how ->
+                            adsReminder = false
+                            app.analytics.log(AnalyticsEvent.adsReminderClosed(how))
+                        },
+                        onSucceeded = { adsReminder = false },
+                        returnFocusTo = VIP_ACTION_TAG,
                     )
                 }
             }
@@ -537,7 +604,7 @@ class MainActivity : ComponentActivity() {
                     prices = prices,
                     purchase = purchase,
                     entitlements = entitlements,
-                    onBuy = { product -> app.billing.buy(this@MainActivity, product) },
+                    onBuy = { product -> app.billing.buy(this@MainActivity, product, paywallSource) },
                     onRetryPrices = app.billing::loadPrices,
                     onClose = {
                         app.billing.purchaseHandled()

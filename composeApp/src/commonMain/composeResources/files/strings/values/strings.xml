@@ -780,4 +780,10 @@
     <string name="intro_body_untimed">It starts when you tap Watch now. Skip if you\'d rather not.</string>
     <string name="intro_skip">Skip</string>
     <string name="intro_watch">Watch now</string>
+    <!-- 1.0.9 "Don't want ads?" sheet (ads-reminder.md, design DR5-DR7). -->
+    <string name="ads_reminder_title">Don\'t want ads?</string>
+    <string name="ads_reminder_ads_line">Videos you choose stay optional.</string>
+    <string name="ads_reminder_vip">See VIP</string>
+    <string name="ads_reminder_vip_line">Subscription: no ads at all, every picture, brush and fill tools</string>
+    <string name="billing_opening">Opening Google Play…</string>
 </resources>

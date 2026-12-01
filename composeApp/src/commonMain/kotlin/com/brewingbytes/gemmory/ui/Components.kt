@@ -454,6 +454,8 @@ fun GemSwitch(checked: Boolean, onCheckedChange: ((Boolean) -> Unit)?, modifier:
  * TalkBack focus (D19) moves to the title on open and back to the node tagged [returnFocusTo] (the trigger) on close;
  * [returnFocusAtClose], when given, picks that node at the moment the sheet closes instead.
  * Under reduced motion (D21) the sheet and its scrim fade in over 150ms instead of sliding.
+ *
+ * [lead] (1.0.9, ads-reminder design DR3): a muted line above the title, read first, e.g. the reward a video just paid.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -462,6 +464,7 @@ fun GemSheet(
     onDismiss: () -> Unit,
     returnFocusTo: String? = null,
     returnFocusAtClose: (() -> String?)? = null,
+    lead: String? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -496,7 +499,7 @@ fun GemSheet(
             var open = true
             // From the moment the sheet's window is up; TalkBack looks at the new window first, so the title is asked
             // for again until it holds.
-            sheet.holdOn(SHEET_TITLE_TAG, cancelled = { !open })
+            sheet.holdOn(if (lead != null) SHEET_LEAD_TAG else SHEET_TITLE_TAG, cancelled = { !open })
             onDispose { open = false }
         }
         Column(
@@ -506,6 +509,14 @@ fun GemSheet(
                 .padding(start = 20.dp, end = 20.dp, bottom = 20.dp)
                 .navigationBarsPadding(),
         ) {
+            if (lead != null) {
+                Text(
+                    lead,
+                    style = GemType.label,
+                    color = GemColors.TextMuted,
+                    modifier = Modifier.padding(bottom = 8.dp).testTag(SHEET_LEAD_TAG),
+                )
+            }
             Text(
                 title,
                 style = GemType.display,
@@ -531,6 +542,7 @@ private fun GrabHandle() {
 }
 
 const val SHEET_TITLE_TAG = "sheet-title"
+const val SHEET_LEAD_TAG = "sheet-lead"
 private const val SHEET_FADE_MS = 150
 
 /** Sheets on screen now (main thread only). */
