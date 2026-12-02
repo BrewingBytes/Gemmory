@@ -510,6 +510,8 @@ The volume keys move the music while it plays. The time-lapse is video only, so 
 2. Play's in-app review sheet (T39: attempts at 3, 10, 25 finishes, at least 14 days apart, not on the day of the first finish). It's Play's sheet, drawn and rate-limited by Play.
 3. An interstitial, under the existing caps. From 1.0.7, the rewarded interstitial's intro sheet when it's loaded (see Ad spots below), else today's interstitial. A completion bonus watched on that completion screen removes only this item; 1 and 2 keep their places, and the bonus's block survives the streak celebration until the gallery shows (DR-D15).
 
+**Play's update** (1.0.10) is not one of these interruptions: at a launch's first gallery visit, after the consent form, Play may show its own full-screen update (below the catalog's minimum version) or its dismissible update sheet (once a week at most). Play draws both; the app adds no screen, and it never asks on a canvas.
+
 **One exception** (1.0.9, ads-reminder.md design DR1, the founder's pick): after a pop-up ad from item 3 that really played and closed, the "Don't want ads?" sheet (see Ad spots) may follow it, at most once a local day. Nothing else follows it.
 
 A skipped ask or review attempt waits for the next eligible finish. None of them appears over the canvas, the completion screen, Share or the completion still.

@@ -35,8 +35,8 @@ android {
         applicationId = "com.brewingbytes.gemmory"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        versionCode = 31
-        versionName = "1.0.9"
+        versionCode = 32
+        versionName = "1.0.10"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Frame-timing runs (@PerfTest) only on request: am instrument -e annotation com.brewingbytes.gemmory.PerfTest
@@ -250,6 +250,8 @@ dependencies {
     implementation(libs.play.services.games.v2)
     // Play In-App Review (T39): Play's own rating sheet after a finished picture (always on since T52).
     implementation(libs.play.review)
+    // Play's in-app update (1.0.10): the forced update below the catalog's minimum, and the gentle sheet.
+    implementation(libs.play.app.update)
     // Play Install Referrer (T46): read once at a fresh install's first launch, on the phone, for T50's shared picture.
     implementation(libs.installreferrer)
     // The home-screen streak widget (#103): Glance over RemoteViews, so the launcher draws it with no app process.

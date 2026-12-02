@@ -33,6 +33,7 @@ reminder scheduled_at long
 review first_finish_day long
 review last_attempt_day long
 review made int
+review update_sheet_day long
 settings finished_open_photos boolean
 settings finished_open_pictures boolean
 settings haptics boolean

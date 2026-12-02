@@ -120,7 +120,7 @@ object RemotePictureTool {
         val groups = mergeCollections(published?.collections.orEmpty(), collections.map { it.copy(titles = normalized(it.titles)) })
         checkCollections(groups, old + pictures, first.reservedIds)
         val issuedAt = maxOf(first.nowSeconds, (oldIssued ?: 0) + 1)
-        val catalog = catalogBytes(RemoteCatalog(issuedAt, old + pictures, groups))
+        val catalog = catalogBytes(RemoteCatalog(issuedAt, old + pictures, groups, published?.minAndroidVersionCode))
         val signature = sign(catalog, first.signingKey)
         verify(catalog, signature, oldIssued, first, frozen)
 
@@ -269,6 +269,18 @@ object RemotePictureTool {
         writeSigned(dir, next, published.issuedAt, signingKey, reservedIds, trustedKeys)
     }
 
+    /**
+     * Sets the lowest Android versionCode allowed to play (1.0.10): phones below it that Play can update are sent to
+     * Play's full-screen update at their next launch after their daily catalog fetch. [code] null (or 0 on the command
+     * line) clears it. Re-signs with a later `issuedAt`; everything else stays.
+     */
+    fun setMinAndroidVersion(dir: File, code: Int?, nowSeconds: Long, signingKey: File, reservedIds: Set<String>, trustedKeys: List<ByteArray> = RemoteKeys.PRODUCTION) {
+        require(code == null || code > 0) { "minAndroidVersionCode must be a positive versionCode, or 0 to clear it" }
+        val published = current(dir, trustedKeys, reservedIds) ?: error("no catalog in $dir")
+        val next = published.copy(issuedAt = maxOf(nowSeconds, published.issuedAt + 1), minAndroidVersionCode = code)
+        writeSigned(dir, next, published.issuedAt, signingKey, reservedIds, trustedKeys)
+    }
+
     /** A translated title's checks (O-E10): one of the app's languages, and the English title's rules. */
     private fun checkTitles(what: String, titles: Map<String, String>) {
         titles.keys.firstOrNull { it !in Titles.LANGUAGES }?.let { error("$what: $it isn't one of the app's languages ${Titles.LANGUAGES}") }
@@ -309,6 +321,7 @@ object RemotePictureTool {
                     "pictures" to Json.Arr(c.pictures.map { RemoteCatalogs.entry(it) }),
                 ).apply {
                     if (c.collections.isNotEmpty()) put("collections", Json.Arr(c.collections.map { RemoteCatalogs.collectionEntry(it) }))
+                    c.minAndroidVersionCode?.let { put("minAndroidVersionCode", Json.Num(it.toString())) }
                 },
             ),
         ) + "\n"
@@ -407,6 +420,12 @@ object RemotePictureTool {
             setTitles(dir, titles, now, key, reserved)
             a["fonts"]?.takeIf { it.isNotBlank() }?.let { fonts -> GlyphCheck(File(fonts)).warnings(titles).forEach { System.err.println("warning: $it") } }
             println("titles set for ${titles.size} ids; commit $dir and open a PR (README → Translated titles)")
+            return
+        }
+        if (a["mode"] == "minAndroid") {
+            val code = arg("minAndroidVersionCode").toIntOrNull() ?: error("-PminAndroidVersionCode must be a number")
+            setMinAndroidVersion(dir, code.takeIf { it != 0 }, now, key, reserved)
+            println(if (code == 0) "no minimum Android version now" else "Android apps below versionCode $code must update; commit $dir and open a PR (README → Forcing an update)")
             return
         }
         if (a["contentChecked"] != "yes") {

@@ -18,6 +18,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /** The publishing tool (#43): what it writes is exactly what the app accepts, and it refuses what the app would. */
@@ -335,6 +336,24 @@ class RemotePictureToolTest {
         val nights = assertIs<CatalogCheck.Ok>(check()).catalog.collections.single()
         assertEquals(listOf("night-one", "night-two"), nights.members)
         assertEquals(mapOf("de" to "Nächte", "fr" to "Les nuits"), nights.titles)
+    }
+
+    /** 1.0.10: setMinAndroidVersion re-signs with the minimum; later publishes, titles and withdraws keep it; 0 clears. */
+    @Test
+    fun theMinimumAndroidVersionIsSetKeptAndCleared() {
+        RemotePictureTool.publish(request("night-one"))
+        val min = { assertIs<CatalogCheck.Ok>(check()).catalog.minAndroidVersionCode }
+        assertNull(min())
+        RemotePictureTool.setMinAndroidVersion(dir, 32, 1_792_000_100, keyFile(pair), setOf("starter"), trusted)
+        assertEquals(32, min())
+        RemotePictureTool.publish(request("night-two", now = 1_792_000_200))
+        RemotePictureTool.setTitles(dir, mapOf("night-one" to mapOf("de" to "Nacht")), 1_792_000_300, keyFile(pair), setOf("starter"), trusted)
+        RemotePictureTool.withdraw(dir, "night-two", 1_792_000_400, keyFile(pair), setOf("starter"), trusted)
+        assertEquals(32, min())
+        assertFailsWith<IllegalArgumentException> { RemotePictureTool.setMinAndroidVersion(dir, -1, 1_792_000_500, keyFile(pair), setOf("starter"), trusted) }
+        RemotePictureTool.setMinAndroidVersion(dir, null, 1_792_000_600, keyFile(pair), setOf("starter"), trusted)
+        assertNull(min())
+        assertFalse("minAndroidVersionCode" in File(dir, "catalog.json").readText())
     }
 
     @Test

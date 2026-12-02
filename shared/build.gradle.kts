@@ -160,6 +160,7 @@ fun remoteToolArgs(mode: String): List<String> {
         // Left out, the tool stamps the lowest app that reads the picture right (D14, T44).
         "minAppVersion=${p("minAppVersion").orEmpty()}",
         "id=${p("id").orEmpty()}",
+        "minAndroidVersionCode=${p("minAndroidVersionCode").orEmpty()}",
         "title=${p("title").orEmpty()}",
         "source=${p("source")?.let { root.file(it).asFile.path }.orEmpty()}",
         "spec=${p("spec").orEmpty()}",
@@ -176,12 +177,14 @@ listOf(
     "publishRemotePicture" to "publish",
     "withdrawRemotePicture" to "withdraw",
     "setRemoteTitles" to "titles",
+    "setMinAndroidVersion" to "minAndroid",
 ).forEach { (taskName, mode) ->
     tasks.register<JavaExec>(taskName) {
         group = "build"
         description = when (mode) {
             "publish" -> "Freezes, signs and adds a remote picture to pictures/v1 (#43)."
             "withdraw" -> "Removes a remote picture from pictures/v1 and re-signs the catalog (#43)."
+            "minAndroid" -> "Sets the lowest Android versionCode allowed to play (-PminAndroidVersionCode=<n>, 0 clears) and re-signs the catalog (1.0.10)."
             else -> "Sets translated titles (-Ptitles=<titles.csv>) of published pictures and collections, and re-signs the catalog (T49)."
         }
         val jvmMain = kotlin.jvm().compilations.getByName("main")
