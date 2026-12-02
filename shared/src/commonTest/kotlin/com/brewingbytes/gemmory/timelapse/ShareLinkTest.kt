@@ -53,4 +53,17 @@ class ShareLinkTest {
         val decoded = referrer.replace("%3D", "=").replace("%26", "&")
         assertEquals("harbor-lights", ReferrerParse.parse(decoded).content)
     }
+
+    /** #210: Settings → Share Gemmory's link is `invite`, never `share`, and carries no picture id or medium. */
+    @Test
+    fun theInviteLinkIsTaggedInviteAndOpensNoPicture() {
+        assertEquals(
+            "https://play.google.com/store/apps/details?id=com.brewingbytes.gemmory&referrer=utm_source%3Dinvite%26utm_campaign%3Dsettings",
+            ShareLink.inviteUrl(),
+        )
+        val decoded = ShareLink.inviteUrl().substringAfter("&referrer=").replace("%3D", "=").replace("%26", "&")
+        val parsed = ReferrerParse.parse(decoded)
+        assertEquals("invite", parsed.source)
+        assertEquals(null, parsed.content)
+    }
 }

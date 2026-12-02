@@ -29,4 +29,12 @@ class SettingsCopyTest {
     fun theMusicVolumeIsAPercent() {
         assertEquals("30%", words.text("percent", 30))
     }
+
+    /** #210: the two rows and the invite line, with the link in its place. */
+    @Test
+    fun rateAndShareReadAsDesigned() {
+        assertEquals("Rate Gemmory", words.text("settings_rate"))
+        assertEquals("Share Gemmory", words.text("settings_share_app"))
+        assertEquals("I'm turning my photos into diamond paintings with Gemmory: https://x", words.text("invite_text", "https://x"))
+    }
 }

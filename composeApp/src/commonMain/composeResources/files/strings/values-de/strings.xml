@@ -564,6 +564,9 @@
     <string name="settings_privacy_choices">Datenschutzeinstellungen</string>
     <string name="settings_delete_all">Alle Foto-Leinwände löschen</string>
     <string name="settings_privacy_policy">Datenschutzerklärung</string>
+    <string name="settings_rate">Gemmory bewerten</string>
+    <string name="settings_share_app">Gemmory teilen</string>
+    <string name="invite_text">Ich mache mit Gemmory Diamond Paintings aus meinen Fotos: %1$s</string>
     <string name="settings_version">Version</string>
     <string name="settings_delete_all_title">Alle Foto-Leinwände löschen?</string>
     <string name="settings_delete_all_body">Jedes Foto, Raster und sein Fortschritt werden von diesem Handy entfernt. Bilder und Käufe bleiben.</string>

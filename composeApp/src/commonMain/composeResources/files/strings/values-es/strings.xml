@@ -606,6 +606,9 @@
     <string name="settings_privacy_choices">Opciones de privacidad</string>
     <string name="settings_delete_all">Eliminar todos los lienzos de foto</string>
     <string name="settings_privacy_policy">Política de privacidad</string>
+    <string name="settings_rate">Valorar Gemmory</string>
+    <string name="settings_share_app">Compartir Gemmory</string>
+    <string name="invite_text">Convierto mis fotos en pinturas con diamantes con Gemmory: %1$s</string>
     <string name="settings_version">Versión</string>
     <string name="settings_delete_all_title">¿Eliminar todos los lienzos de foto?</string>
     <string name="settings_delete_all_body">Cada foto, su cuadrícula y su progreso se eliminan de este teléfono. Los cuadros y las compras se mantienen.</string>

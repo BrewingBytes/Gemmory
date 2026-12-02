@@ -23,6 +23,14 @@ object ShareLink {
     /** The milestone share card's link (#104). The share text around a link is a string resource (T48). */
     fun streakUrl(): String = url(Medium.STREAK, STREAK_CARD)
 
+    /**
+     * Settings → Share Gemmory's link (#210): `utm_source=invite`, reserved like `share` (docs/channel-links.md), with
+     * no `utm_medium` or `utm_content`, so it's counted apart from players' picture shares and opens no picture.
+     */
+    fun inviteUrl(): String = "$PLAY_URL&referrer=utm_source%3D$INVITE%26utm_campaign%3D$SETTINGS"
+
+    const val INVITE = "invite"
+    private const val SETTINGS = "settings"
     private const val TIMELAPSE = "timelapse"
     private const val STREAK_CARD = "streak_card"
 }

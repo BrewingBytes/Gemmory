@@ -38,6 +38,7 @@ The app acts on some referrer values, so a channel link carries `utm_source` and
 | Never | Why |
 |---|---|
 | `utm_source=share` | Share attribution: the links in players' shares (T50, T53, `ShareLink`). A channel link on it would count as a player's share. |
+| `utm_source=invite` | Settings → Share Gemmory (#210, `ShareLink.inviteUrl`, `utm_campaign=settings`): a player sending the app itself, counted apart from picture shares. |
 | any `utm_content` | T50 reads it as a catalog picture id, from any source, and opens that picture as a fresh install's first canvas (`ShareLanding.pictureId`). Channel links give up landing on a picture by choice (round 4 outside voice, item 14). An id that names no picture opens nothing, and the gallery shows as usual (`ShareLandingTest.theIdIsUtmContentWhateverTheSource`, `SharedLandingTest.aHiddenIdOpensNothingOnceTheCheckHasEnded`, `ScheduledDropsFlowTest`). |
 | `utm_medium` | Share links use it for `bundled`, `photo` and `streak`. |
 

@@ -181,6 +181,17 @@ Known rows that aren't "same", as defaults for the CEO review:
 - **Unity mediation (CEO C3, D4): same** in Stage 3.
 - **Founder clip tool, T47 (CEO C4, D5): dropped** (founder tool). It stays in an Android-only source set.
 
+**Shipped on Android after the plan (rows to tick before Stage 5).** Each is a parity row under the rules above. "Shared" means the code already lives in `:composeApp`/`:shared`; "Android-only" means iOS needs its own work in the stage named.
+
+| Android feature | Where it lives | iOS work | Stage |
+|---|---|---|---|
+| Paywall funnel events with `source` (1.0.6) | `PaywallScreen.kt` and `BillingRepository.kt` (Android-only) | Log the same events and `source` values from the StoreKit paywall | 3 |
+| Ad spots: completion bonus, Today's gift, "same again", rewarded interstitial (1.0.7, ad-spots.md) | Rules and offers in `ads/AdSpots.kt` (shared); `Interstitials.kt` and `AdMobGateway.kt` (Android-only) | An AdMob gateway on iOS behind the same `AdGateway` seam | 3 |
+| "Don't want ads?" sheet after a pop-up ad (1.0.9, ads-reminder.md) | `billing/AdsReminderSheet.kt` (Android-only, uses `PaywallScreen`'s `RemoveAdsRow`) | Moves with the Paywall into `:composeApp`; the once-a-day rule is in `Interstitials` (Android) and `SpotRules` (shared) | 3 |
+| Play in-app updates, forced below the catalog's `minAndroidVersionCode` (1.0.10) | `update/AppUpdates.kt` (Android-only); rule `AppUpdatePolicy` (shared) | A catalog key for iOS and our own blocking screen linking to the App Store (TODOS → Forced update on iOS) | 5 |
+| Settings → Rate Gemmory and Share Gemmory (#210) | Rows in the shared `SettingsScreen`, shown only when the platform fills `SettingsSlots.rateApp` / `shareApp` | Fill both: the App Store's `?action=write-review` page, and the share sheet with an App Store campaign link (`ct=invite-settings`) | 5 |
+| App line "Gemmory · Diamond Painting" on shared videos (#212) | `frame_app_line` (shared strings) | None: until Stage 5 the iOS end card has no store line (above); at Stage 5 it uses the App Store title | 5 |
+
 ## Open Questions
 
 1. **Strings (E1 reopened):** Compose Multiplatform resources (`composeResources`, which iOS reads too) versus keeping the sealed message types with a resolver per platform. Notifications and the Glance widget need Android resources anyway. **Answered: eng D9 + D23** (Compose resources, a synchronous preload in the app language, fallback to our own XML reader).

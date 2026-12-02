@@ -606,6 +606,9 @@
     <string name="settings_privacy_choices">Opțiuni de confidențialitate</string>
     <string name="settings_delete_all">Șterge toate pânzele foto</string>
     <string name="settings_privacy_policy">Politica de confidențialitate</string>
+    <string name="settings_rate">Evaluează Gemmory</string>
+    <string name="settings_share_app">Distribuie Gemmory</string>
+    <string name="invite_text">Îmi transform pozele în picturi cu diamante cu Gemmory: %1$s</string>
     <string name="settings_version">Versiune</string>
     <string name="settings_delete_all_title">Ștergi toate pânzele foto?</string>
     <string name="settings_delete_all_body">Fiecare poză, grila și progresul ei se șterg de pe acest telefon. Tablourile și achizițiile rămân.</string>

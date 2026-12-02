@@ -319,6 +319,9 @@ class TelemetryTest {
         // 1.0.10: Play's in-app update.
         assertEquals(AnalyticsEvent("update_prompted", mapOf("kind" to "immediate")), AnalyticsEvent.updatePrompted("immediate"))
         assertEquals(AnalyticsEvent("update_declined", mapOf("kind" to "flexible")), AnalyticsEvent.updateDeclined("flexible"))
+        // #210: the Settings rows.
+        assertEquals(AnalyticsEvent("rate_app_tapped"), AnalyticsEvent.rateAppTapped)
+        assertEquals(AnalyticsEvent("share_app_tapped"), AnalyticsEvent.shareAppTapped)
         // #29: a photo canvas carries its color choice; a picture has none.
         assertEquals(AnalyticsEvent("photo_canvas_started", mapOf("colors" to "fewer")), AnalyticsEvent.photoCanvasStarted(ColorChoice.FEWER))
         assertEquals(

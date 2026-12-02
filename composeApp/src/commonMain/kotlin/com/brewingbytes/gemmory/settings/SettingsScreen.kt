@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.brewingbytes.gemmory.app.LocalAppGraph
 import com.brewingbytes.gemmory.copy.LocalWords
+import com.brewingbytes.gemmory.telemetry.AnalyticsEvent
 import com.brewingbytes.gemmory.ui.AppTopBar
 import com.brewingbytes.gemmory.ui.ConfirmSheet
 import com.brewingbytes.gemmory.ui.GemColors
@@ -59,11 +60,19 @@ class SettingsSlots(
     val account: @Composable () -> Unit = {},
     /** After Privacy policy: debug builds' Clips (T47). */
     val debug: @Composable () -> Unit = {},
+    /**
+     * Rate Gemmory (#210): opens the store page. Null hides the row: iOS fills it with the App Store's review page at
+     * Stage 5 (gemmory-ios.md, parity checklist).
+     */
+    val rateApp: (() -> Unit)? = null,
+    /** Share Gemmory (#210): the system share sheet with the invite line and link. Null hides the row, as [rateApp]. */
+    val shareApp: (() -> Unit)? = null,
 )
 
 /**
  * Settings (design system, Settings): Sound, Haptics, Music and Music volume (T42), Milestones (#35), [SettingsSlots.reminders],
- * Selected color (#19, opens its sheet), [SettingsSlots.account], Delete all photo canvases, Privacy policy,
+ * Selected color (#19, opens its sheet), [SettingsSlots.account], Rate Gemmory and Share Gemmory (#210, where the
+ * platform fills them), Delete all photo canvases, Privacy policy,
  * [SettingsSlots.debug], Version ([version], the app's own). Shared since T64 (iOS Stage 1c).
  */
 @Composable
@@ -116,6 +125,19 @@ fun SettingsScreen(onBack: () -> Unit, version: String, slots: SettingsSlots = S
                 )
             }
             slots.account()
+            // Rate and Share (#210): plain rows, a tap and nothing more (no prompt anywhere).
+            slots.rateApp?.let { rate ->
+                LinkRow(words.text("settings_rate"), RATE_TAG) {
+                    graph.analytics.log(AnalyticsEvent.rateAppTapped)
+                    rate()
+                }
+            }
+            slots.shareApp?.let { share ->
+                LinkRow(words.text("settings_share_app"), SHARE_APP_TAG) {
+                    graph.analytics.log(AnalyticsEvent.shareAppTapped)
+                    share()
+                }
+            }
             // A plain bone row, not a red button (design D27).
             Row(
                 Modifier
@@ -179,6 +201,23 @@ fun SettingsScreen(onBack: () -> Unit, version: String, slots: SettingsSlots = S
 }
 
 private const val DELETE_ALL_TAG = "settings-delete-all"
+
+const val RATE_TAG = "settings-rate"
+const val SHARE_APP_TAG = "settings-share-app"
+
+/** A plain bone row that does one thing (Rate, Share): built like Privacy policy. */
+@Composable
+private fun LinkRow(label: String, tag: String, onClick: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 16.dp)
+            .testTag(tag),
+        verticalAlignment = Alignment.CenterVertically,
+    ) { Text(label, style = GemType.body, color = GemColors.Bone) }
+}
 
 /** The Selected color row, where focus returns when its sheet closes. */
 const val HIGHLIGHT_TAG = "settings-highlight"

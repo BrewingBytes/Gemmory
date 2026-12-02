@@ -607,6 +607,9 @@
     <string name="settings_privacy_choices">Choix de confidentialité</string>
     <string name="settings_delete_all">Supprimer toutes les toiles photo</string>
     <string name="settings_privacy_policy">Politique de confidentialité</string>
+    <string name="settings_rate">Noter Gemmory</string>
+    <string name="settings_share_app">Partager Gemmory</string>
+    <string name="invite_text">Je transforme mes photos en broderies diamant avec Gemmory : %1$s</string>
     <string name="settings_version">Version</string>
     <string name="settings_delete_all_title">Supprimer toutes les toiles photo ?</string>
     <string name="settings_delete_all_body">Chaque photo, sa grille et sa progression sont supprimées de ce téléphone. Les tableaux et les achats restent.</string>

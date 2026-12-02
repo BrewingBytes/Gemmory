@@ -648,6 +648,9 @@
     <string name="settings_privacy_choices">Ustawienia prywatności</string>
     <string name="settings_delete_all">Usuń wszystkie płótna ze zdjęć</string>
     <string name="settings_privacy_policy">Polityka prywatności</string>
+    <string name="settings_rate">Oceń Gemmory</string>
+    <string name="settings_share_app">Udostępnij Gemmory</string>
+    <string name="invite_text">Zamieniam swoje zdjęcia w diamentowe mozaiki w Gemmory: %1$s</string>
     <string name="settings_version">Wersja</string>
     <string name="settings_delete_all_title">Usunąć wszystkie płótna ze zdjęć?</string>
     <string name="settings_delete_all_body">Każde zdjęcie, jego siatka i postęp zostaną usunięte z tego telefonu. Obrazy i zakupy zostają.</string>
