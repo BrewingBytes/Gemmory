@@ -645,6 +645,9 @@
     <string name="settings_privacy_choices">Privacy choices</string>
     <string name="settings_delete_all">Delete all photo canvases</string>
     <string name="settings_privacy_policy">Privacy policy</string>
+    <string name="settings_rate">Rate Gemmory</string>
+    <string name="settings_share_app">Share Gemmory</string>
+    <string name="invite_text">I\'m turning my photos into diamond paintings with Gemmory: %1$s</string>
     <string name="settings_version">Version</string>
     <string name="settings_delete_all_title">Delete all photo canvases?</string>
     <string name="settings_delete_all_body">Every photo, grid and its progress is removed from this phone. Pictures and purchases stay.</string>

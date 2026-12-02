@@ -564,6 +564,9 @@
     <string name="settings_privacy_choices">Adatvédelmi beállítások</string>
     <string name="settings_delete_all">Minden fotóvászon törlése</string>
     <string name="settings_privacy_policy">Adatvédelmi irányelvek</string>
+    <string name="settings_rate">Gemmory értékelése</string>
+    <string name="settings_share_app">Gemmory megosztása</string>
+    <string name="invite_text">A fotóimból gyémántfestményt készítek a Gemmoryval: %1$s</string>
     <string name="settings_version">Verzió</string>
     <string name="settings_delete_all_title">Törlöd az összes fotóvásznat?</string>
     <string name="settings_delete_all_body">Minden fotó, a rácsa és a haladása törlődik erről a telefonról. A képek és a vásárlások megmaradnak.</string>

@@ -607,6 +607,9 @@
     <string name="settings_privacy_choices">Opções de privacidade</string>
     <string name="settings_delete_all">Excluir todas as telas de foto</string>
     <string name="settings_privacy_policy">Política de privacidade</string>
+    <string name="settings_rate">Avaliar o Gemmory</string>
+    <string name="settings_share_app">Compartilhar o Gemmory</string>
+    <string name="invite_text">Estou transformando minhas fotos em pinturas de diamante com o Gemmory: %1$s</string>
     <string name="settings_version">Versão</string>
     <string name="settings_delete_all_title">Excluir todas as telas de foto?</string>
     <string name="settings_delete_all_body">Cada foto, sua grade e seu progresso são removidos deste celular. Quadros e compras ficam.</string>

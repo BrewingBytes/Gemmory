@@ -1,6 +1,7 @@
 package com.brewingbytes.gemmory.settings
 
 import android.content.ActivityNotFoundException
+import android.content.Context
 import android.content.Intent
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.clickable
@@ -29,6 +30,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.brewingbytes.gemmory.GemmoryApp
 import com.brewingbytes.gemmory.R
@@ -39,6 +41,7 @@ import com.brewingbytes.gemmory.billing.RestoreUi
 import com.brewingbytes.gemmory.billing.subscriptionPage
 import com.brewingbytes.gemmory.copy.strings
 import com.brewingbytes.gemmory.policy.Membership
+import com.brewingbytes.gemmory.timelapse.ShareLink
 import com.brewingbytes.gemmory.ui.GemColors
 import com.brewingbytes.gemmory.ui.GemType
 import com.brewingbytes.gemmory.ui.QuietButton
@@ -56,16 +59,43 @@ fun SettingsScreen(onBack: () -> Unit, onMembership: () -> Unit) {
     val version = remember {
         runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull().orEmpty()
     }
-    val slots = remember(app, onMembership) {
+    val slots = remember(app, context, onMembership) {
         SettingsSlots(
             reminders = { ReminderRows(app) },
             account = { AccountRows(app, onMembership) },
             debug = { DebugRows() },
+            rateApp = { openStorePage(context) },
+            shareApp = { shareApp(context) },
         )
     }
     // The app's one graph, also for a test that draws Settings on its own, outside MainActivity's provider.
     CompositionLocalProvider(LocalAppGraph provides app.graph) {
         SettingsScreen(onBack = onBack, version = version, slots = slots)
+    }
+}
+
+/** Rate Gemmory (#210): Play's page for the app, or its web page where the Play Store app is missing. */
+private fun openStorePage(context: Context) {
+    val market = Intent(Intent.ACTION_VIEW, "market://details?id=${context.packageName}".toUri())
+    try {
+        context.startActivity(market)
+    } catch (_: ActivityNotFoundException) {
+        try {
+            context.startActivity(Intent(Intent.ACTION_VIEW, ShareLink.PLAY_URL.toUri()))
+        } catch (_: ActivityNotFoundException) {
+            // No store and no browser: nothing opens.
+        }
+    }
+}
+
+/** Share Gemmory (#210): the system share sheet with the invite line and its `utm_source=invite` link. */
+private fun shareApp(context: Context) {
+    val send = Intent(Intent.ACTION_SEND)
+        .setType("text/plain")
+        .putExtra(Intent.EXTRA_TEXT, context.getString(R.string.invite_text, ShareLink.inviteUrl()))
+    try {
+        context.startActivity(Intent.createChooser(send, null))
+    } catch (_: ActivityNotFoundException) {
     }
 }
 

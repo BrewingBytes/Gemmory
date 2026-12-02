@@ -522,6 +522,9 @@
     <string name="settings_privacy_choices">プライバシーの選択</string>
     <string name="settings_delete_all">写真キャンバスをすべて削除</string>
     <string name="settings_privacy_policy">プライバシーポリシー</string>
+    <string name="settings_rate">Gemmoryを評価</string>
+    <string name="settings_share_app">Gemmoryを共有</string>
+    <string name="invite_text">Gemmoryで写真をダイヤモンドアートにしています：%1$s</string>
     <string name="settings_version">バージョン</string>
     <string name="settings_delete_all_title">写真キャンバスをすべて削除しますか？</string>
     <string name="settings_delete_all_body">すべての写真とそのグリッド、進行状況がこのスマホから削除されます。絵と購入は残ります。</string>

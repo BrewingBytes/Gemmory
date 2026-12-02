@@ -280,6 +280,12 @@ data class AnalyticsEvent(val name: String, val params: Map<String, Any> = empty
         /** The player backed out of Play's update ([kind] as [updatePrompted]); a forced one then closes the app. */
         fun updateDeclined(kind: String) = AnalyticsEvent("update_declined", mapOf("kind" to kind))
 
+        /** Settings → Rate Gemmory was tapped (#210): the store page opens. Whether a rating followed, only Play knows. */
+        val rateAppTapped = AnalyticsEvent("rate_app_tapped")
+
+        /** Settings → Share Gemmory was tapped (#210): the share sheet opens with the `utm_source=invite` link. */
+        val shareAppTapped = AnalyticsEvent("share_app_tapped")
+
         /**
          * A time-lapse was encoded (not a cached re-share): how long it took on this phone and how it ended (eng
          * finding 16). [outcome] as in EncodeManager.outcomeName.

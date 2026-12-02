@@ -564,6 +564,9 @@
     <string name="settings_privacy_choices">Gizlilik seçenekleri</string>
     <string name="settings_delete_all">Tüm fotoğraf tuvallerini sil</string>
     <string name="settings_privacy_policy">Gizlilik politikası</string>
+    <string name="settings_rate">Gemmory\'yi değerlendir</string>
+    <string name="settings_share_app">Gemmory\'yi paylaş</string>
+    <string name="invite_text">Gemmory ile fotoğraflarımı elmas boyamaya dönüştürüyorum: %1$s</string>
     <string name="settings_version">Sürüm</string>
     <string name="settings_delete_all_title">Tüm fotoğraf tuvalleri silinsin mi?</string>
     <string name="settings_delete_all_body">Her fotoğraf, ızgarası ve ilerlemesi bu telefondan silinir. Tablolar ve satın almalar kalır.</string>

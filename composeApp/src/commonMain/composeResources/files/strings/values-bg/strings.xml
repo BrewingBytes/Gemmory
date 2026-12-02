@@ -564,6 +564,9 @@
     <string name="settings_privacy_choices">Избор за поверителност</string>
     <string name="settings_delete_all">Изтрий всички фото платна</string>
     <string name="settings_privacy_policy">Политика за поверителност</string>
+    <string name="settings_rate">Оцени Gemmory</string>
+    <string name="settings_share_app">Сподели Gemmory</string>
+    <string name="invite_text">Превръщам снимките си в диамантени гоблени с Gemmory: %1$s</string>
     <string name="settings_version">Версия</string>
     <string name="settings_delete_all_title">Да се изтрият ли всички фото платна?</string>
     <string name="settings_delete_all_body">Всяка снимка се изтрива от този телефон заедно с мрежата и напредъка си. Картините и покупките остават.</string>

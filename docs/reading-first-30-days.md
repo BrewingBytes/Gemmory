@@ -199,6 +199,16 @@ Plan `docs/designs/gemmory-ios.md` (eng D18, D26, R3-6). iOS sends the same even
 `kind` is a registered dimension already. Read a forced update as reach: after setting the minimum (README → Forcing an
 update), Analytics → Tech details → App version should show the old versions' active users falling within a few days.
 
+## Rate and Share in Settings (#210)
+
+| Step | Event or source |
+|---|---|
+| Settings → Rate Gemmory tapped (the store page opens) | `rate_app_tapped`; ratings themselves are in Play Console → Ratings |
+| Settings → Share Gemmory tapped (the share sheet opens) | `share_app_tapped` |
+| An install from that share | first user source `invite`, campaign `settings` (Firebase), and Play Console's acquisition report |
+
+Read taps against Settings visits; installs from `invite` against `share` (picture shares) to see which spreads the app.
+
 ## Checking that the events arrive
 
 A fresh install of the `perf` build built with `-Pgemmory.firebaseInPerf=true`, with DebugView on (README → debug build switches), should show, in order: `first_launch` → `canvas_started` → `first_gem` → `day_played` → `canvas_finished` → `share_tapped` → `share_completed`. A second launch, an upgrade or a restored phone shows neither `first_launch` nor `first_gem`. The T46 PR (#133) has the first run of this check.
