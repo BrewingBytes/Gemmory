@@ -107,6 +107,12 @@ Each of these shipped as Claude's draft, with no native-speaker review yet (foun
 
 ## iOS (from the Stage 0 spike, T59)
 
+### Forced update on iOS
+- **What:** the iOS twin of 1.0.10's forced update: read the catalog's minimum for iOS (its own key, CFBundleVersion) and send players to the App Store page with a blocking screen of ours.
+- **Why:** iOS copies Android, but iOS has no Play-drawn flow, so it needs a screen in the design system.
+- **Context:** pick up before the App Store release (Stage 5); Android's rule is `AppUpdatePolicy` in `:shared`.
+- **Priority:** P2
+
 ### Canvas numbers at the design's 700 on Android
 - **What:** draw the play canvas's numbers (and the streak share card's and widget's) at Atkinson Hyperlegible Mono 700 by setting the variable font's `wght` axis, not `Typeface.create(font, 700)`.
 - **Why:** shipped Android draws them at the font's default 200 with a synthetic bold, off the design system (`design-system.md`, Atkinson 700). Founder, 2026-11-06: the shared renderer draws 700.

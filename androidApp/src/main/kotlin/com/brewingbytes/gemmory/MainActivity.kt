@@ -17,9 +17,15 @@ import com.brewingbytes.gemmory.ads.RewardedIntroSheet
 import com.brewingbytes.gemmory.gallery.result
 import com.brewingbytes.gemmory.app.LocalAppGraph
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.ActivityResultLauncher
+import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import com.brewingbytes.gemmory.review.ReviewPrefs
+import com.brewingbytes.gemmory.update.AppUpdates
+import com.brewingbytes.gemmory.update.PlayUpdateGateway
+import com.google.android.play.core.install.model.ActivityResult as PlayUpdateResult
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
@@ -88,6 +94,7 @@ import com.brewingbytes.gemmory.reminder.Reminders
 import com.brewingbytes.gemmory.settings.MEMBERSHIP_TAG
 import com.brewingbytes.gemmory.settings.SettingsScreen
 import com.brewingbytes.gemmory.ui.GemmoryTheme
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -133,6 +140,27 @@ class MainActivity : ComponentActivity() {
     }
     private val app: GemmoryApp get() = application as GemmoryApp
 
+    /**
+     * Play's update flow (1.0.10) reports here. Backing out of a forced update closes the app; it asks again at the
+     * next launch.
+     */
+    private val updateLauncher: ActivityResultLauncher<IntentSenderRequest> = registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
+        val close = updates.onResult(ok = result.resultCode == RESULT_OK, failed = result.resultCode == PlayUpdateResult.RESULT_IN_APP_UPDATE_FAILED)
+        if (close) finish()
+    }
+
+    /** The launch update check (1.0.10): the catalog's minimum forces Play's full-screen update. */
+    private val updates: AppUpdates by lazy {
+        AppUpdates(
+            gateway = PlayUpdateGateway(this, updateLauncher),
+            prefs = ReviewPrefs(getSharedPreferences(ReviewPrefs.FILE, MODE_PRIVATE)),
+            analytics = app.analytics,
+            installed = BuildConfig.VERSION_CODE,
+            required = { withContext(Dispatchers.IO) { app.remote.catalog()?.minAndroidVersionCode } },
+            today = app.dayClock::today,
+        )
+    }
+
     /** The streak celebration is on (#101): the build's kill switch (O5), and a connected test's own switch. */
     private fun celebrations() = app.celebrationsOn
 
@@ -171,6 +199,12 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // A forced update the player left half-way is resumed (Play requires it); only after this launch's check.
+        if (app.updateChecked) lifecycleScope.launch { updates.onResume() }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -405,6 +439,13 @@ class MainActivity : ComponentActivity() {
             if (top != Route.Gallery || !galleryLoaded) return@LaunchedEffect
             app.consent.launchSettled.first { it }
             app.sharedLanding.galleryInView()
+        }
+        // The update check (1.0.10): once a launch, on the gallery after the consent form (never over a canvas).
+        LaunchedEffect(top == Route.Gallery && galleryLoaded) {
+            if (top != Route.Gallery || !galleryLoaded || app.updateChecked) return@LaunchedEffect
+            app.consent.launchSettled.first { it }
+            app.updateChecked = true
+            updates.onLaunch()
         }
         val landing by app.sharedLanding.ui.collectAsStateWithLifecycle()
         // Done only once its canvas is on the stack: a rotation while it's read runs this again (the stack is saved,

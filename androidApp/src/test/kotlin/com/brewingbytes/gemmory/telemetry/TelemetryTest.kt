@@ -316,6 +316,9 @@ class TelemetryTest {
         assertEquals(AnalyticsEvent("purchase_failed", mapOf("product" to "remove_ads", "source" to "ads_reminder")), AnalyticsEvent.purchaseFailed("remove_ads", "ads_reminder"))
         assertEquals(AnalyticsEvent("ads_reminder_seen", mapOf("rows" to "both")), AnalyticsEvent.adsReminderSeen("both"))
         assertEquals(AnalyticsEvent("ads_reminder_closed", mapOf("how" to "not_now")), AnalyticsEvent.adsReminderClosed("not_now"))
+        // 1.0.10: Play's in-app update.
+        assertEquals(AnalyticsEvent("update_prompted", mapOf("kind" to "immediate")), AnalyticsEvent.updatePrompted("immediate"))
+        assertEquals(AnalyticsEvent("update_declined", mapOf("kind" to "flexible")), AnalyticsEvent.updateDeclined("flexible"))
         // #29: a photo canvas carries its color choice; a picture has none.
         assertEquals(AnalyticsEvent("photo_canvas_started", mapOf("colors" to "fewer")), AnalyticsEvent.photoCanvasStarted(ColorChoice.FEWER))
         assertEquals(

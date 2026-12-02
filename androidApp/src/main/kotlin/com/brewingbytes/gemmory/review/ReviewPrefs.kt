@@ -22,10 +22,16 @@ class ReviewPrefs(private val prefs: SharedPreferences) {
         get() = if (prefs.contains(FIRST_DAY)) prefs.getLong(FIRST_DAY, 0) else null
         set(value) = prefs.edit { if (value == null) remove(FIRST_DAY) else putLong(FIRST_DAY, value) }
 
+    /** The local epoch day Play's gentle update sheet last showed (1.0.10): Play's other prompt, kept beside this one. */
+    var updateSheetDay: Long?
+        get() = if (prefs.contains(UPDATE_DAY)) prefs.getLong(UPDATE_DAY, 0) else null
+        set(value) = prefs.edit { if (value == null) remove(UPDATE_DAY) else putLong(UPDATE_DAY, value) }
+
     companion object {
         const val FILE = StorageLayout.Prefs.REVIEW
         private const val MADE = "made"
         private const val LAST_DAY = "last_attempt_day"
         private const val FIRST_DAY = "first_finish_day"
+        private const val UPDATE_DAY = "update_sheet_day"
     }
 }

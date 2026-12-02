@@ -274,6 +274,18 @@ To publish a picture:
    For a richer picture, add `-Pcolors=more` (or `fewer`): it converts at the size's More cap like the photo flow (#29: Quick 24, Medium 40, Big 60, with near-twin shades merged). A picture above the size's Standard count (16 / 24 / 36) is stamped 12: an older app would refuse the whole catalog over it.
 3. Look at the review PNG, then commit `pictures/v1/` and `tools/remote/`, and open a PR. Phones pick the picture up within a day of the merge.
 
+### Forcing an update (1.0.10)
+
+From 1.0.10 (versionCode 32) the signed catalog can carry `minAndroidVersionCode`. At its first gallery visit after the consent form, an Android app below it gets Play's full-screen update when Play offers a build at or above it (Play draws every screen). Backing out closes the app, and it asks again at the next launch. A Play error never locks anyone out. Apps before 1.0.10 ignore the field and can't be forced. Without a minimum, Play's dismissible update sheet shows once a week at most, after Play has offered a newer build for 3 days.
+
+1. Release the fix to production first, and wait until Play Console shows it reviewed and live. Forcing toward a build Play doesn't offer yet does nothing.
+2. Set the minimum and re-sign the catalog (same signing key as above), then commit `pictures/v1/` and open a PR:
+   ```sh
+   ./gradlew :shared:setMinAndroidVersion -PminAndroidVersionCode=<versionCode>
+   ```
+   `-PminAndroidVersionCode=0` clears it. Later publishes, titles and withdraws keep it.
+3. Phones pick it up at their next daily catalog check, and are asked at the launch after that. `update_prompted` and `update_declined` (`kind` = `immediate` | `flexible`) count it.
+
 ### Publishing a batch of pictures
 
 A drop every date is about 31 pictures a month (T44, #85), so they're made six at a time and published in one signed batch.

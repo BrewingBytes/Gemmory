@@ -53,12 +53,15 @@ data class RemoteCollection(
 
 /**
  * A verified catalog. [issuedAt] (epoch seconds) only moves forward, so an old signed catalog can't be replayed.
- * [collections] are in catalog order, oldest first (T37: "newest" is the last listed).
+ * [collections] are in catalog order, oldest first (T37: "newest" is the last listed). [minAndroidVersionCode] (1.0.10):
+ * an Android app below this versionCode must update before it plays, through Play's in-app update; null when none is
+ * required. Apps before 1.0.10 ignore it like any unknown field.
  */
 data class RemoteCatalog(
     val issuedAt: Long,
     val pictures: List<RemotePicture>,
     val collections: List<RemoteCollection> = emptyList(),
+    val minAndroidVersionCode: Int? = null,
 )
 
 /** Why a catalog was refused. Every refusal keeps the cached catalog as it is. */
@@ -118,7 +121,9 @@ sealed interface GridCheck {
  * Format v1 (`catalog.json`, UTF-8): `{"version": 1, "issuedAt": <epoch s>, "pictures": [{"id", "title", "ratio"
  * ("1:1" | "3:4" | "4:3"), "size" ("quick" | "medium" | "big"), "width", "height", "colors", "grid"
  * ("grids/<id>.gmrg"), "sha256" (hex), "crc32" (8 hex digits), "locked", "minAppVersion", "addedAt" ("YYYY-MM-DD"), optional "availableFrom" ("YYYY-MM-DD", T36), optional "rewardOf" (a collection id, T37), optional "mystery" (true, on a dated drop, T43), optional "titles" ({"de": "…", "pt-BR": "…"}, T49)}],
- * optional "collections": [{"id", "title", "members" ([picture ids]), optional "event" (true, T38), optional "titles"}]}`.
+ * optional "collections": [{"id", "title", "members" ([picture ids]), optional "event" (true, T38), optional "titles"}],
+ * optional "minAndroidVersionCode" (a versionCode, 1.0.10)}`. A `minAndroidVersionCode` that isn't a positive integer is
+ * ignored, never refused: a typo must not cost every phone its pictures.
  * A `titles` map that isn't an object of valid titles is ignored (the English title shows), never refused. A member the
  * catalog doesn't list is allowed (it may need a newer app, or be withdrawn). Unknown fields are ignored. `catalog.json.sig` is the Ed25519 signature of the exact catalog bytes, in base64.
  */
@@ -244,7 +249,8 @@ object RemoteCatalogs {
         }
         // T39's `features` switches went with T52 (review prompt always on): an old catalog carrying the key is read
         // like one with any other key this app doesn't know, whatever the key holds.
-        return CatalogCheck.Ok(RemoteCatalog(issuedAt, pictures, collections))
+        val minAndroid = root.long("minAndroidVersionCode")?.takeIf { it in 1..Int.MAX_VALUE }?.toInt()
+        return CatalogCheck.Ok(RemoteCatalog(issuedAt, pictures, collections, minAndroid))
     }
 
     /** A downloaded grid against its catalog entry: SHA-256, then the GMRY file, then its CRC, then its shape. */

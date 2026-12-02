@@ -9,7 +9,7 @@ How to read every success criterion of rounds 1-3 (and iOS's after-launch bars) 
 - **Localized markets are one bucket.** Until each language has 100 players of its own, pool the 11 localized languages (de, es, pt-BR, fr, it, ro, pl, tr, hu, bg, ja) into one "localized" bucket and compare it with English. Never read a single small market on its own.
 - **The denominator is `first_launch`, not `first_open`.** `first_launch` fires once, on a fresh install only, after the consent form has settled (T46). Firebase's automatic `first_open` fires again on a restored phone and isn't gated the same way. Use `first_open` only for install sources (below).
 - **Production only.** Closed-test numbers are a handful of people (round 1 D18): informational.
-- **Register the custom dimensions first.** Explorations can filter on an event param only once it's registered (Firebase console → Analytics → Custom definitions), and registration doesn't apply to the past. Before production, register these event-scoped dimensions: `source`, `size`, `kind`, `cut`, `answer`, `entry`, `days_since_available`, `collection_id`, `event_id`, `milestone`, `reason`, `result`, `saved_by`, `target`. Register `ms_since_first_launch` and `length` as custom metrics.
+- **Register the custom dimensions first.** Explorations can filter on an event param only once it's registered (Google Analytics → Admin → Data display → Custom definitions; Firebase's own page now only links there), and registration doesn't apply to the past. Before production, register these event-scoped dimensions: `source`, `size`, `kind`, `cut`, `answer`, `entry`, `days_since_available`, `collection_id`, `event_id`, `milestone`, `reason`, `result`, `saved_by`, `target`. Register `ms_since_first_launch` and `length` as custom metrics.
 
 Where the numbers live: Firebase console → Analytics (Dashboard, Retention, User acquisition, and **Explore** for funnels and cohorts). Play Console → Statistics, Ratings and Store performance. Crashlytics for stability.
 
@@ -189,6 +189,16 @@ Plan `docs/designs/gemmory-ios.md` (eng D18, D26, R3-6). iOS sends the same even
 - Register `entitlement_source` as a custom dimension before the App Store release; registration doesn't apply to the past.
 - **Pause rule:** if iOS misses either bar after 60 days, iOS-only work stops and the shared UI stays.
 
+## In-app updates (1.0.10)
+
+| Step | Event | Params |
+|---|---|---|
+| Play's update was asked for | `update_prompted` | `kind`: `immediate` (below the catalog's `minAndroidVersionCode`, full screen) or `flexible` (the weekly sheet) |
+| The player backed out | `update_declined` | `kind`; a declined `immediate` closes the app |
+
+`kind` is a registered dimension already. Read a forced update as reach: after setting the minimum (README → Forcing an
+update), Analytics → Tech details → App version should show the old versions' active users falling within a few days.
+
 ## Checking that the events arrive
 
 A fresh install of the `perf` build built with `-Pgemmory.firebaseInPerf=true`, with DebugView on (README → debug build switches), should show, in order: `first_launch` → `canvas_started` → `first_gem` → `day_played` → `canvas_finished` → `share_tapped` → `share_completed`. A second launch, an upgrade or a restored phone shows neither `first_launch` nor `first_gem`. The T46 PR (#133) has the first run of this check.
@@ -205,8 +215,8 @@ two offers: Remove pop-up ads (Play's one-time purchase, straight from the sheet
 | VIP row | `paywall_shown` | `source` = `ads_reminder`; a VIP bought there carries `source` = `ads_reminder` |
 | Remove-ads row | `purchase_started` → `remove_ads_purchased` / `purchase_cancelled` / `purchase_failed` | `source` = `ads_reminder` |
 
-`source` is already an event-scoped custom dimension (it covers every event that sends it); register `rows` and `how`
-before 1.0.9 ships. **Success line** (eng D5): 30 days after 1.0.9 reaches production, at least 3 `vip_purchased` or
+`source`, `rows` and `how` are event-scoped custom dimensions (registered 2026-12-02; before that none was, so
+nothing filters on them earlier). **Success line** (eng D5): 30 days after 1.0.9 reaches production, at least 3 `vip_purchased` or
 `remove_ads_purchased` with `source` = `ads_reminder` shows the route works; keep the sheet if total purchases per player
 who saw a pop-up ad (`interstitial_shown` + `rewarded_offered` with placement `rewarded_interstitial`, which includes
 failed starts) don't fall against the 30 days before, and reviews citing ads or nagging don't rise. Check the counts

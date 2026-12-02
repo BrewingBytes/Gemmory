@@ -12,6 +12,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNull
 
 class RemoteCatalogTest {
     private val fox = grid(CanvasSize.BIG, AspectRatio.PORTRAIT, colors = 30)
@@ -31,6 +32,19 @@ class RemoteCatalogTest {
         val ok = assertIs<CatalogCheck.Ok>(check(catalogJson(pictures)))
         assertEquals(pictures, ok.catalog.pictures)
         assertEquals(1_792_000_000, ok.catalog.issuedAt)
+    }
+
+    /** 1.0.10: the optional minimum Android versionCode; a bad value is ignored, never a refusal. */
+    @Test
+    fun theMinimumAndroidVersionIsReadAndABadOneIgnored() {
+        assertNull(assertIs<CatalogCheck.Ok>(check(catalogJson(pictures))).catalog.minAndroidVersionCode)
+        fun with(value: String): RemoteCatalog {
+            val bytes = catalogJson(pictures).decodeToString().replaceFirst("\"pictures\":", "\"minAndroidVersionCode\": $value,\n  \"pictures\":").encodeToByteArray()
+            return assertIs<CatalogCheck.Ok>(check(bytes)).catalog
+        }
+        assertEquals(32, with("32").minAndroidVersionCode)
+        assertEquals(pictures, with("32").pictures)
+        for (bad in listOf("0", "-3", "\"32\"", "32.5", "99999999999")) assertNull(with(bad).minAndroidVersionCode, bad)
     }
 
     @Test

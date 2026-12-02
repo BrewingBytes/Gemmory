@@ -234,6 +234,9 @@ class GemmoryApp : Application() {
 
     private lateinit var reminderNotifier: ReminderNotifier
 
+    /** This process has run its launch update check (1.0.10). */
+    var updateChecked = false
+
     /** The in-app review prompt (T39): Play's sheet at the 3rd, 10th and 25th finish, in every build (T52). */
     lateinit var reviews: Reviews
         private set

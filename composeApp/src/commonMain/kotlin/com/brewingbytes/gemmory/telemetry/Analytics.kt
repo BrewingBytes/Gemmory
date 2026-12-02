@@ -272,6 +272,15 @@ data class AnalyticsEvent(val name: String, val params: Map<String, Any> = empty
         fun adsReminderClosed(how: String) = AnalyticsEvent("ads_reminder_closed", mapOf("how" to how))
 
         /**
+         * The app asked Play to update it (1.0.10): [kind] `immediate` (below the catalog's minimum: Play's full-screen
+         * update) or `flexible` (Play's dismissible sheet).
+         */
+        fun updatePrompted(kind: String) = AnalyticsEvent("update_prompted", mapOf("kind" to kind))
+
+        /** The player backed out of Play's update ([kind] as [updatePrompted]); a forced one then closes the app. */
+        fun updateDeclined(kind: String) = AnalyticsEvent("update_declined", mapOf("kind" to kind))
+
+        /**
          * A time-lapse was encoded (not a cached re-share): how long it took on this phone and how it ended (eng
          * finding 16). [outcome] as in EncodeManager.outcomeName.
          */
