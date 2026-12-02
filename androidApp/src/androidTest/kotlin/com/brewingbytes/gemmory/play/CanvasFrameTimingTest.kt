@@ -38,6 +38,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
 import java.util.Collections
+import kotlin.math.pow
 import kotlin.math.sin
 
 /**
@@ -120,10 +121,16 @@ class CanvasFrameTimingTest {
         val vsyncNanos = (1_000_000_000.0 / hz).toLong()
         val frames = Collections.synchronizedList(mutableListOf<Frame>())
         val stages = Collections.synchronizedList(mutableListOf<LongArray>())
+        // #227 probe: the sprite bucket each frame drew (read on the main thread just after the frame), so a missed
+        // frame shows whether it was a bucket switch and which stage took the time.
+        val buckets = Collections.synchronizedList(mutableListOf<Int>())
+        val displayDensity = context.resources.displayMetrics.density
         val listener = Window.OnFrameMetricsAvailableListener { _, metrics, _ ->
             val deadline = if (Build.VERSION.SDK_INT >= 31) metrics.getMetric(FrameMetrics.DEADLINE) else vsyncNanos * 3 / 2
             frames += Frame(metrics.getMetric(FrameMetrics.TOTAL_DURATION), deadline)
             stages += STAGES.map { metrics.getMetric(it) }.toLongArray()
+            // zoomDp is read by this test elsewhere; cellPx (zoomDp × density) may be inlined away by R8.
+            buckets += bucketPx(session.viewport.zoomDp * displayDensity)
         }
         instrumentation.runOnMainSync { window.addOnFrameMetricsAvailableListener(listener, android.os.Handler(android.os.Looper.getMainLooper())) }
 
@@ -139,9 +146,20 @@ class CanvasFrameTimingTest {
             SystemClock.sleep(300)
             frames.clear()
             stages.clear()
+            buckets.clear()
             gesture()
             SystemClock.sleep(300)
             phases[name] = frames.toList()
+            // #227 probe: every missed frame and every frame on a new bucket, with its stages.
+            val f = frames.toList()
+            val st = stages.toList()
+            val bk = buckets.toList()
+            for (i in f.indices) {
+                val switched = i > 0 && i < bk.size && bk[i] != bk[i - 1]
+                if (!f[i].missed && !switched) continue
+                val stageMs = STAGE_NAMES.indices.joinToString(" ") { s -> "${STAGE_NAMES[s]}=${"%.1f".format(st.getOrNull(i)?.get(s)?.div(1_000_000.0) ?: -1.0)}" }
+                Log.i(TAG, "$name frame $i: total=${"%.1f".format(f[i].total / 1_000_000.0)} missed=${f[i].missed} bucket=${bk.getOrNull(i)}${if (switched) " (new)" else ""} $stageMs")
+            }
             val stageMedians = STAGE_NAMES.indices.joinToString(" ") { i ->
                 val sorted = stages.map { it[i] / 1_000_000.0 }.sorted()
                 "${STAGE_NAMES[i]}=${if (sorted.isEmpty()) "-" else "%.1f".format(sorted[sorted.size / 2])}"
@@ -175,6 +193,16 @@ class CanvasFrameTimingTest {
         for ((name, list) in phases) check(name, list, if (name.startsWith("pinch")) MAX_PINCH_MISSED else MAX_PAN_MISSED)
         check("ALL", phases.values.flatten(), MAX_ALL_MISSED)
         assertTrue("Frame timing past the #54 line: ${failures.joinToString("; ")}\n${lines.joinToString("\n")}", failures.isEmpty())
+    }
+
+    /**
+     * SpriteSpec.bucketPx's formula, copied: the perf build shrinks the app with R8, which drops SpriteSpec's companion,
+     * so the test can't call it there (NoSuchFieldError on the A06, run 46885287061).
+     */
+    private fun bucketPx(cellPx: Float): Int {
+        if (cellPx <= 1f) return 1
+        val step = kotlin.math.ceil(kotlin.math.log2(cellPx) * 5f - 1e-4f)
+        return kotlin.math.ceil(2f.pow(step / 5f) - 1e-3f).toInt().coerceAtLeast(kotlin.math.ceil(cellPx).toInt())
     }
 
     private class Frame(val total: Long, val deadline: Long) {
