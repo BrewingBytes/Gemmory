@@ -199,13 +199,15 @@ Plan `docs/designs/gemmory-ios.md` (eng D18, D26, R3-6). iOS sends the same even
 `kind` is a registered dimension already. Read a forced update as reach: after setting the minimum (README → Forcing an
 update), Analytics → Tech details → App version should show the old versions' active users falling within a few days.
 
-## Rate and Share in Settings (#210)
+## Rate, Share and How to play in Settings (#210, #211)
 
 | Step | Event or source |
 |---|---|
 | Settings → Rate Gemmory tapped (the store page opens) | `rate_app_tapped`; ratings themselves are in Play Console → Ratings |
 | Settings → Share Gemmory tapped (the share sheet opens) | `share_app_tapped` |
 | An install from that share | first user source `invite`, campaign `settings` (Firebase), and Play Console's acquisition report |
+| How to play opened (#211) | `how_to_play_opened` |
+| Show tips again (#211) | `tips_reset` |
 
 Read taps against Settings visits; installs from `invite` against `share` (picture shares) to see which spreads the app.
 

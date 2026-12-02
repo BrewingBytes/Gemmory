@@ -190,6 +190,7 @@ Known rows that aren't "same", as defaults for the CEO review:
 | "Don't want ads?" sheet after a pop-up ad (1.0.9, ads-reminder.md) | `billing/AdsReminderSheet.kt` (Android-only, uses `PaywallScreen`'s `RemoveAdsRow`) | Moves with the Paywall into `:composeApp`; the once-a-day rule is in `Interstitials` (Android) and `SpotRules` (shared) | 3 |
 | Play in-app updates, forced below the catalog's `minAndroidVersionCode` (1.0.10) | `update/AppUpdates.kt` (Android-only); rule `AppUpdatePolicy` (shared) | A catalog key for iOS and our own blocking screen linking to the App Store (TODOS → Forced update on iOS) | 5 |
 | Settings → Rate Gemmory and Share Gemmory (#210) | Rows in the shared `SettingsScreen`, shown only when the platform fills `SettingsSlots.rateApp` / `shareApp` | Fill both: the App Store's `?action=write-review` page, and the share sheet with an App Store campaign link (`ct=invite-settings`) | 5 |
+| Settings → How to play: five steps, Show tips again and six questions (#211) | `HowToPlayScreen` (shared), opened through `SettingsSlots.howToPlay`; Android routes it as `Route.HowToPlay` | Route it in the iOS shell and fill `howToPlay`. Answers that name Google Play (none today) need an App Store wording | 2 |
 | App line "Gemmory · Diamond Painting" on shared videos (#212) | `frame_app_line` (shared strings) | None: until Stage 5 the iOS end card has no store line (above); at Stage 5 it uses the App Store title | 5 |
 
 ## Open Questions

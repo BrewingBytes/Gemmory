@@ -50,20 +50,21 @@ import com.brewingbytes.gemmory.ui.QuietButton
  * Android's Settings: the shared [SettingsScreen] (T64) with the rows that stay in this shell, Reminders (T35),
  * Language (T49), Achievements (#49), Membership, Manage subscription (VIP only, opens Play), Restore purchases,
  * Privacy choices (only when UMP says privacy options are required, design D3) and Clips (debug builds only, T47).
- * [onMembership] opens the paywall, or Play's subscription page for VIP.
+ * [onMembership] opens the paywall, or Play's subscription page for VIP; [onHowToPlay] opens How to play (#211).
  */
 @Composable
-fun SettingsScreen(onBack: () -> Unit, onMembership: () -> Unit) {
+fun SettingsScreen(onBack: () -> Unit, onMembership: () -> Unit, onHowToPlay: () -> Unit = {}) {
     val context = LocalContext.current
     val app = context.applicationContext as GemmoryApp
     val version = remember {
         runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull().orEmpty()
     }
-    val slots = remember(app, context, onMembership) {
+    val slots = remember(app, context, onMembership, onHowToPlay) {
         SettingsSlots(
             reminders = { ReminderRows(app) },
             account = { AccountRows(app, onMembership) },
             debug = { DebugRows() },
+            howToPlay = onHowToPlay,
             rateApp = { openStorePage(context) },
             shareApp = { shareApp(context) },
         )

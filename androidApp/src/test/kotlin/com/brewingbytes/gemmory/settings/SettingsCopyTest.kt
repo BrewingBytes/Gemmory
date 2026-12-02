@@ -4,6 +4,7 @@ import com.brewingbytes.gemmory.copy.XmlStrings
 import com.brewingbytes.gemmory.play.HighlightStyle
 import org.junit.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /**
  * The shared Settings screen (T64) names its copy as strings: the Selected color names and lines read as they did
@@ -36,5 +37,20 @@ class SettingsCopyTest {
         assertEquals("Rate Gemmory", words.text("settings_rate"))
         assertEquals("Share Gemmory", words.text("settings_share_app"))
         assertEquals("I'm turning my photos into diamond paintings with Gemmory: https://x", words.text("invite_text", "https://x"))
+    }
+
+    /** #211: How to play has five steps and six questions, each with its line, and a step reads its place. */
+    @Test
+    fun howToPlayHasEveryStepAndQuestion() {
+        assertEquals("How to play", words.text("how_title"))
+        for (n in 1..5) {
+            assertTrue(words.text("how_step${n}_title").isNotBlank())
+            assertTrue(words.text("how_step${n}_body").isNotBlank())
+        }
+        for (n in 1..6) {
+            assertTrue(words.text("faq_q$n").endsWith("?"))
+            assertTrue(words.text("faq_a$n").isNotBlank())
+        }
+        assertEquals("Step 2 of 5", words.text("how_step_a11y", 2, 5))
     }
 }
