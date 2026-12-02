@@ -38,6 +38,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
 import java.util.Collections
+import kotlin.math.pow
 import kotlin.math.sin
 
 /**
@@ -123,11 +124,13 @@ class CanvasFrameTimingTest {
         // #227 probe: the sprite bucket each frame drew (read on the main thread just after the frame), so a missed
         // frame shows whether it was a bucket switch and which stage took the time.
         val buckets = Collections.synchronizedList(mutableListOf<Int>())
+        val displayDensity = context.resources.displayMetrics.density
         val listener = Window.OnFrameMetricsAvailableListener { _, metrics, _ ->
             val deadline = if (Build.VERSION.SDK_INT >= 31) metrics.getMetric(FrameMetrics.DEADLINE) else vsyncNanos * 3 / 2
             frames += Frame(metrics.getMetric(FrameMetrics.TOTAL_DURATION), deadline)
             stages += STAGES.map { metrics.getMetric(it) }.toLongArray()
-            buckets += SpriteSpec.bucketPx(session.viewport.cellPx)
+            // zoomDp is read by this test elsewhere; cellPx (zoomDp × density) may be inlined away by R8.
+            buckets += bucketPx(session.viewport.zoomDp * displayDensity)
         }
         instrumentation.runOnMainSync { window.addOnFrameMetricsAvailableListener(listener, android.os.Handler(android.os.Looper.getMainLooper())) }
 
@@ -190,6 +193,16 @@ class CanvasFrameTimingTest {
         for ((name, list) in phases) check(name, list, if (name.startsWith("pinch")) MAX_PINCH_MISSED else MAX_PAN_MISSED)
         check("ALL", phases.values.flatten(), MAX_ALL_MISSED)
         assertTrue("Frame timing past the #54 line: ${failures.joinToString("; ")}\n${lines.joinToString("\n")}", failures.isEmpty())
+    }
+
+    /**
+     * SpriteSpec.bucketPx's formula, copied: the perf build shrinks the app with R8, which drops SpriteSpec's companion,
+     * so the test can't call it there (NoSuchFieldError on the A06, run 46885287061).
+     */
+    private fun bucketPx(cellPx: Float): Int {
+        if (cellPx <= 1f) return 1
+        val step = kotlin.math.ceil(kotlin.math.log2(cellPx) * 5f - 1e-4f)
+        return kotlin.math.ceil(2f.pow(step / 5f) - 1e-3f).toInt().coerceAtLeast(kotlin.math.ceil(cellPx).toInt())
     }
 
     private class Frame(val total: Long, val deadline: Long) {
