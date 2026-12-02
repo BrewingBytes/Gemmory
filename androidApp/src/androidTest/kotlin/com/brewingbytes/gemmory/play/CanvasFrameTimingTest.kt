@@ -120,10 +120,14 @@ class CanvasFrameTimingTest {
         val vsyncNanos = (1_000_000_000.0 / hz).toLong()
         val frames = Collections.synchronizedList(mutableListOf<Frame>())
         val stages = Collections.synchronizedList(mutableListOf<LongArray>())
+        // #227 probe: the sprite bucket each frame drew (read on the main thread just after the frame), so a missed
+        // frame shows whether it was a bucket switch and which stage took the time.
+        val buckets = Collections.synchronizedList(mutableListOf<Int>())
         val listener = Window.OnFrameMetricsAvailableListener { _, metrics, _ ->
             val deadline = if (Build.VERSION.SDK_INT >= 31) metrics.getMetric(FrameMetrics.DEADLINE) else vsyncNanos * 3 / 2
             frames += Frame(metrics.getMetric(FrameMetrics.TOTAL_DURATION), deadline)
             stages += STAGES.map { metrics.getMetric(it) }.toLongArray()
+            buckets += SpriteSpec.bucketPx(session.viewport.cellPx)
         }
         instrumentation.runOnMainSync { window.addOnFrameMetricsAvailableListener(listener, android.os.Handler(android.os.Looper.getMainLooper())) }
 
@@ -139,9 +143,20 @@ class CanvasFrameTimingTest {
             SystemClock.sleep(300)
             frames.clear()
             stages.clear()
+            buckets.clear()
             gesture()
             SystemClock.sleep(300)
             phases[name] = frames.toList()
+            // #227 probe: every missed frame and every frame on a new bucket, with its stages.
+            val f = frames.toList()
+            val st = stages.toList()
+            val bk = buckets.toList()
+            for (i in f.indices) {
+                val switched = i > 0 && i < bk.size && bk[i] != bk[i - 1]
+                if (!f[i].missed && !switched) continue
+                val stageMs = STAGE_NAMES.indices.joinToString(" ") { s -> "${STAGE_NAMES[s]}=${"%.1f".format(st.getOrNull(i)?.get(s)?.div(1_000_000.0) ?: -1.0)}" }
+                Log.i(TAG, "$name frame $i: total=${"%.1f".format(f[i].total / 1_000_000.0)} missed=${f[i].missed} bucket=${bk.getOrNull(i)}${if (switched) " (new)" else ""} $stageMs")
+            }
             val stageMedians = STAGE_NAMES.indices.joinToString(" ") { i ->
                 val sorted = stages.map { it[i] / 1_000_000.0 }.sorted()
                 "${STAGE_NAMES[i]}=${if (sorted.isEmpty()) "-" else "%.1f".format(sorted[sorted.size / 2])}"
