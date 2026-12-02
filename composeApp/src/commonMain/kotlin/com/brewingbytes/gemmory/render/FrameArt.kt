@@ -334,7 +334,7 @@ class FrameStyle(private val assets: ArtAssets, measurer: TextMeasurer, private 
     }
 
     /**
-     * The title (Bricolage Grotesque 600, 60px, at most 2 lines then an ellipsis) and "Gemmory · Photo Diamond Art"
+     * The title (Bricolage Grotesque 600, 60px, at most 2 lines then an ellipsis) and "Gemmory · Diamond Painting"
      * (Figtree 36px) from [textTop], left-aligned at 48px; the watermark row at the bottom (Figtree 600 30px, 70%,
      * bottom-right, over a 25% scrim band), so the title never collides with it. A progress share (#36) has its
      * [progress] line ("47% done", Figtree 600 36px) between the title and the app line.
@@ -368,7 +368,7 @@ class FrameStyle(private val assets: ArtAssets, measurer: TextMeasurer, private 
 
     /**
      * The player's share text (T53): a `scrim` fade from 0 to 78% across the 420px above the picture area's bottom,
-     * then, upward from the bottom, "Gemmory · Photo Diamond Art" (Figtree 36px), a progress share's [progress] line
+     * then, upward from the bottom, "Gemmory · Diamond Painting" (Figtree 36px), a progress share's [progress] line
      * (Figtree 600 36px) and the title (Bricolage Grotesque 600, 60px, at most 2 lines then an ellipsis), left-aligned
      * at 48px.
      */

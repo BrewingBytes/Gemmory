@@ -1,4 +1,4 @@
-# Gemmory: Photo Diamond Art
+# Gemmory: Diamond Painting
 
 An Android diamond-painting game. You turn your own photo into a gem canvas you can finish, then share a 9:16 sparkle time-lapse of it. The game also ships 49 bundled pictures, from a 5-minute starter (The Starry Night) through Quick and Medium up to ~15k-gem Big pictures, and more arrive without an app update (remote pictures, checked once a day). It's free with ads, and a VIP subscription removes them.
 
