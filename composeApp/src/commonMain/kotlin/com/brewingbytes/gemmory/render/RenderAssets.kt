@@ -88,7 +88,7 @@ data class LineMetrics(val ascent: Float, val descent: Float, val leading: Float
 class DrawnWords(
     /** "Gemmory". */
     val appName: String,
-    /** "Gemmory · Photo Diamond Art". */
+    /** "Gemmory · Diamond Painting". */
     val appLine: String,
     /** "Your photos in gems". */
     val tagline: String,

@@ -41,7 +41,7 @@ object GoldenAssets {
     /** androidApp's English `frame_*` strings. */
     val ENGLISH = DrawnWords(
         appName = "Gemmory",
-        appLine = "Gemmory · Photo Diamond Art",
+        appLine = "Gemmory · Diamond Painting",
         tagline = "Your photos in gems",
         watermark = "Made with Gemmory",
         before = "Before",
