@@ -310,4 +310,40 @@ class RenderCachesTest {
         bake.sync(state.placedCount, state::placedAt, state::isPlaced, 0)
         for (cell in pattern.cells.indices) assertEquals(pattern.palette[pattern.cells[cell]].argb or CellColors.OPAQUE, sink.pixels[cell])
     }
+
+    /** #227: sprites made ahead into the next bucket are used as is when the zoom gets there, and never made twice. */
+    @Test
+    fun aBucketBuiltAheadIsUsedWhenTheZoomArrives() {
+        val cache = SpriteCache<Unit, Triple<SpriteSpec, Int, SpriteKind>>(3, { _, _ -> }) { _, spec, slot, kind -> Triple(spec, slot, kind) }
+        val now = SpriteSpec.of(20f, 52.5f)
+        val next = SpriteSpec.of(24f, 63f)
+        cache.get(now, 0, SpriteKind.UNPLACED)
+        assertTrue(cache.prepare(next, 0, SpriteKind.UNPLACED))
+        assertTrue(cache.prepare(next, 1, SpriteKind.PLACED))
+        assertFalse(cache.prepare(next, 0, SpriteKind.UNPLACED), "made once")
+        assertFalse(cache.prepare(now, 2, SpriteKind.PLACED), "the current bucket isn't built ahead")
+        assertEquals(2, cache.madeAhead)
+        val made = cache.made
+        cache.get(next, 0, SpriteKind.UNPLACED)
+        cache.get(next, 1, SpriteKind.PLACED)
+        assertEquals(made, cache.made, "the switch draws nothing that was built ahead")
+        cache.get(next, 2, SpriteKind.SELECTED)
+        assertEquals(made + 1, cache.made)
+        assertSame(cache.get(now, 0, SpriteKind.UNPLACED), cache.get(now, 0, SpriteKind.UNPLACED), "wobbling back keeps the last bucket")
+    }
+
+    /** #227: an ahead bucket for another spec replaces the old one, whose payload is reused, not leaked. */
+    @Test
+    fun aNewAheadSpecRecyclesTheOldAheadPayload() {
+        val offered = mutableListOf<String?>()
+        var n = 0
+        val cache = SpriteCache<String, Int>(1, { _, recycled -> offered += recycled; recycled ?: "atlas${n++}" }) { _, _, _, _ -> 0 }
+        cache.get(SpriteSpec.of(20f, 50f), 0, SpriteKind.PLACED)
+        cache.prepare(SpriteSpec.of(24f, 60f), 0, SpriteKind.PLACED)
+        cache.prepare(SpriteSpec.of(16f, 40f), 0, SpriteKind.PLACED)
+        assertEquals(listOf(null, null, "atlas1"), offered, "the dropped ahead bucket's atlas goes to the next one")
+        cache.clear()
+        cache.get(SpriteSpec.of(20f, 50f), 0, SpriteKind.PLACED)
+        assertEquals(null, offered.last(), "clear drops the spare too")
+    }
 }
