@@ -144,6 +144,9 @@ import kotlinx.coroutines.launch
  * The play canvas (design system, Play canvas): top bar with back, title and mono progress; the canvas on
  * felt-deep; the sorting tray at the bottom. No ads and no other chrome. When the last gem is placed the chrome
  * slides away over 250ms and [onFinished] hands over to the completion screen ("lights down").
+ *
+ * [platformBack]: the platform's back gesture leaves the canvas too. On for Android's system back; off on iOS, whose
+ * left-edge swipe would fight pan and paint (design D2), so only the top bar's Back leaves there.
  */
 @Composable
 fun PlayScreen(
@@ -152,6 +155,7 @@ fun PlayScreen(
     onFinished: () -> Unit,
     vm: PlayViewModel = graphViewModel { PlayViewModel(this, it) },
     entry: CanvasEntry = CanvasEntry.GALLERY,
+    platformBack: Boolean = true,
 ) {
     LaunchedEffect(ref) { vm.open(ref, entry) }
     LifecycleEventEffect(Lifecycle.Event.ON_START) { vm.onStart() }
@@ -160,8 +164,8 @@ fun PlayScreen(
         vm.close()
         onBack()
     }
-    // The system back (and, on iOS, the edge swipe, design D2) leaves the canvas.
-    NavigationBackHandler(state = rememberNavigationEventState(NavigationEventInfo.None), onBackCompleted = leave)
+    // Android's system back leaves the canvas; iOS turns its edge swipe off here (design D2).
+    NavigationBackHandler(state = rememberNavigationEventState(NavigationEventInfo.None), isBackEnabled = platformBack, onBackCompleted = leave)
     val words = LocalWords.current
     val graph = LocalAppGraph.current
     val shell = LocalShellUi.current

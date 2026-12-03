@@ -3,8 +3,8 @@ import UIKit
 import os
 import GemmoryKit
 
-/// The iOS shell (T59 Stage 0): shows the shared Compose UI and brackets each canvas draw in a signpost interval,
-/// which the frame-gate XCTest reads (eng D12).
+/// The iOS shell: shows the shared Compose app (Stage 2, T65). `-spike` shows the Stage 0 spike instead (T59), whose
+/// canvas brackets each draw in a signpost interval that the frame-gate XCTest reads (eng D12).
 @main
 struct GemmoryApp: App {
     var body: some Scene {
@@ -18,8 +18,11 @@ struct GemmoryApp: App {
 struct ComposeView: UIViewControllerRepresentable {
     func makeUIViewController(context: Context) -> UIViewController {
         let args = ProcessInfo.processInfo.arguments
-        return MainViewControllerKt.MainViewController(
-            probe: SignpostProbe(), autoBench: args.contains("-bench"), reset: args.contains("-reset"))
+        if args.contains("-spike") {
+            return MainViewControllerKt.MainViewController(
+                probe: SignpostProbe(), autoBench: args.contains("-bench"), reset: args.contains("-reset"))
+        }
+        return GemmoryViewControllerKt.GemmoryViewController(reset: args.contains("-reset"))
     }
 
     func updateUIViewController(_ uiViewController: UIViewController, context: Context) {}

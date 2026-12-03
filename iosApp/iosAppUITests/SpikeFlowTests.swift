@@ -8,7 +8,7 @@ final class SpikeFlowTests: XCTestCase {
     override func setUp() {
         continueAfterFailure = false
         app = XCUIApplication()
-        app.launchArguments = ["-reset"]
+        app.launchArguments = ["-spike", "-reset"]
         app.launch()
     }
 
@@ -56,7 +56,7 @@ final class SpikeFlowTests: XCTestCase {
 
         // Save and resume: the placement survives a relaunch.
         app.terminate()
-        app.launchArguments = []
+        app.launchArguments = ["-spike"]
         app.launch()
         XCTAssertTrue(app.descendants(matching: .any)["canvas"].waitForExistence(timeout: 20))
         let resumed = waitFor { $0["placed"] != nil }
