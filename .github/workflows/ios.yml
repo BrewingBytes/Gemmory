@@ -155,11 +155,14 @@ jobs:
       # Release, as the scheme's test action says: Debug Kotlin/Native runs the app so slowly on the runner's simulator
       # that a launch took 4 min (#168). The Release link is the long part of this job: about 10 min alone on the
       # 3-core runner, and 17-25 with a simulator booting beside it (measured on #199), so the simulator boots after.
+      # Signed ad hoc ("-", no team): an unsigned simulator app has no Keychain (SecItem gives -34018), and the photo
+      # canvases' key lives there (eng D11, PhotoCipherTests).
       - name: Build GemmoryKit, the app and the UI tests
         timeout-minutes: 20
         run: |
           xcodebuild build-for-testing -project "$PROJECT" -scheme "$SCHEME" \
-            -destination 'generic/platform=iOS Simulator' -derivedDataPath build/ios-dd CODE_SIGNING_ALLOWED=NO
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build/ios-dd \
+            CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=
           ./gradlew --stop
 
       # Saved as soon as Kotlin has filled it, so a later failure or the job's time limit can't lose it. When several

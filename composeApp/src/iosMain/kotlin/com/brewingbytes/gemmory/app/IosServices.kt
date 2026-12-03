@@ -19,6 +19,8 @@ import com.brewingbytes.gemmory.storage.DefaultsStore
 import com.brewingbytes.gemmory.storage.FileStore
 import com.brewingbytes.gemmory.storage.IosFileStore
 import com.brewingbytes.gemmory.storage.KeyValueStore
+import com.brewingbytes.gemmory.storage.PhotoCipher
+import com.brewingbytes.gemmory.storage.SealedFileStore
 import com.brewingbytes.gemmory.storage.StorageLayout
 import com.brewingbytes.gemmory.storage.toByteArray
 import com.brewingbytes.gemmory.streak.StreakSource
@@ -34,6 +36,8 @@ import platform.Foundation.NSApplicationSupportDirectory
 import platform.Foundation.NSBundle
 import platform.Foundation.NSCachesDirectory
 import platform.Foundation.NSData
+import platform.Foundation.NSFileManager
+import platform.Foundation.NSTemporaryDirectory
 import platform.Foundation.NSSearchPathForDirectoriesInDomains
 import platform.Foundation.NSURL
 import platform.Foundation.NSUserDomainMask
@@ -47,7 +51,7 @@ import kotlin.time.Clock
  * whose stage hasn't come are the ones in `NotYetOnIos.kt`.
  */
 @OptIn(ExperimentalForeignApi::class)
-class IosServices : PlatformServices {
+class IosServices(cipher: PhotoCipher) : PlatformServices {
     private val stores = mutableMapOf<String, KeyValueStore>()
 
     override fun keyValue(name: String): KeyValueStore {
@@ -57,13 +61,34 @@ class IosServices : PlatformServices {
         return stores.getOrPut(name) { DefaultsStore(name) }
     }
 
-    override val files: FileStore = IosFileStore(
-        directory(NSApplicationSupportDirectory),
-        StorageLayout.neverBackedUp.filterIsInstance<StorageLayout.Kept.Folder>().map { it.path },
+    /** Application Support, with the photo canvases sealed to this phone (eng D11). */
+    val sealedFiles = SealedFileStore(
+        IosFileStore(
+            directory(NSApplicationSupportDirectory),
+            StorageLayout.neverBackedUp.filterIsInstance<StorageLayout.Kept.Folder>().map { it.path },
+        ),
+        cipher,
     )
+
+    override val files: FileStore = sealedFiles
 
     /** Caches is never backed up, and iOS may clear it when space runs low (the photo flow's draft lives here). */
     override val cache: FileStore = IosFileStore(directory(NSCachesDirectory))
+
+    /**
+     * The launch sweep (eng D11), before anything lists the canvases: photo canvases this phone can't open (copied
+     * from another one), the picker's leftovers in `tmp/` and the time-lapse exports in `Caches/timelapse`.
+     */
+    fun sweepAtLaunch() {
+        val unreadable = sealedFiles.deleteUnreadablePhotoCanvases()
+        // Counted, never named: a canvas id carries no photo, but one non-fatal per launch is enough to see it happen.
+        if (unreadable.isNotEmpty()) reporter.report(IllegalStateException("deleted ${unreadable.size} photo canvases sealed to another phone"))
+        cache.deleteRecursive(TIMELAPSE_CACHE)
+        val tmp = NSTemporaryDirectory()
+        NSFileManager.defaultManager.contentsOfDirectoryAtPath(tmp, error = null).orEmpty().forEach {
+            NSFileManager.defaultManager.removeItemAtPath(tmp + it as String, error = null)
+        }
+    }
 
     /** Logged to the console until Crashlytics with CrashKiOS (Stage 2, a later PR, eng D15). */
     override val reporter: NonFatalReporter = NonFatalReporter.Logcat
@@ -126,6 +151,9 @@ class IosServices : PlatformServices {
     override fun progressSharing(): ProgressShareSession = NoProgressShare
 
     private companion object {
+        /** Exported MP4s and feed cuts under Caches (Stage 2, the encoder PR), swept at launch like Android's cacheDir. */
+        const val TIMELAPSE_CACHE = "timelapse"
+
         fun directory(which: ULong): String =
             NSSearchPathForDirectoriesInDomains(which, NSUserDomainMask, true).first() as String
 
