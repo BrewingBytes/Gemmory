@@ -21,6 +21,7 @@ import com.brewingbytes.gemmory.converter.Pattern
 import com.brewingbytes.gemmory.play.CanvasEffects
 import com.brewingbytes.gemmory.play.CanvasViewport
 import com.brewingbytes.gemmory.play.HighlightStyle
+import com.brewingbytes.gemmory.play.SpriteSpec
 import com.brewingbytes.gemmory.save.Decoded
 import com.brewingbytes.gemmory.save.GridCodec
 import kotlinx.coroutines.runBlocking
@@ -97,6 +98,39 @@ class SharedRendererGoldenTest {
             renderer.draw(canvas, nothingPlaced, viewport, GoldenRender.DENSITY, HighlightStyle.DEFAULT, CanvasEffects(), 0L)
         }
         assertTrue(renderer.numberLayoutsMade in 1..pattern.palette.size, "${renderer.numberLayoutsMade} number layouts over ${zooms.size} zooms")
+    }
+
+    /**
+     * #227: a pinch from 20dp to 48dp at a steady pace finds each new bucket's sprites already made: the frames before
+     * a switch build them ahead, so the switch frame itself draws few or none.
+     */
+    @Test
+    fun aPinchFindsTheNextBucketBuiltAhead() = runBlocking<Unit> {
+        val pattern = (GridCodec.decode(resource("renderer/pictures/deco-peacock.gmrg")) as Decoded.Ok).value.pattern
+        val renderer = CanvasRenderer(pattern, measurer(), assets())
+        val canvas = Canvas(ImageBitmap(GoldenRender.WIDTH, GoldenRender.HEIGHT))
+        val viewport = CanvasViewport(pattern.width, pattern.height)
+        viewport.onLayout(GoldenRender.WIDTH, GoldenRender.HEIGHT, GoldenRender.DENSITY)
+        var zoom = 20f
+        var lastPx = 0
+        var onSwitch = 0
+        var switches = 0
+        while (zoom <= 48f) {
+            viewport.set(zoom, pattern.width / 2f, pattern.height / 2f)
+            val made = renderer.spritesMade
+            val ahead = renderer.spritesMadeAhead
+            renderer.draw(canvas, nothingPlaced, viewport, GoldenRender.DENSITY, HighlightStyle.DEFAULT, CanvasEffects(), 0L)
+            val px = SpriteSpec.bucketPx(viewport.cellPx)
+            if (lastPx != 0 && px != lastPx) {
+                switches++
+                onSwitch += (renderer.spritesMade - made) - (renderer.spritesMadeAhead - ahead)
+            }
+            lastPx = px
+            zoom *= 1.02f
+        }
+        assertTrue(switches >= 5, "$switches bucket switches")
+        assertTrue(renderer.spritesMadeAhead > 0, "nothing was built ahead")
+        assertTrue(onSwitch * 5 <= renderer.spritesMadeAhead, "$onSwitch sprites drawn on switch frames, ${renderer.spritesMadeAhead} ahead")
     }
 
     /** A pinch from fit reaches 16dp with every number laid out: the frames before it lay them out a few at a time. */

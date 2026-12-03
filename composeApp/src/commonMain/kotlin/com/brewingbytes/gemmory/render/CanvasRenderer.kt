@@ -34,8 +34,10 @@ import com.brewingbytes.gemmory.play.SpriteCache
 import com.brewingbytes.gemmory.play.SpriteKind
 import com.brewingbytes.gemmory.play.SpriteSpec
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.sin
+import kotlin.time.TimeSource
 
 /** What [CanvasRenderer.draw] reads from the game: the play session on Android, the spike's game on iOS. */
 interface CanvasGame {
@@ -96,6 +98,19 @@ class CanvasRenderer(
     private val quads = CellQuads()
     private val src = IntArray(2)
 
+    /** The sprites this frame drew (slot × kind), in first-drawn order, to build ahead into the next bucket (#227). */
+    private val drawnStamp = IntArray(pattern.palette.size * SpriteCache.KINDS)
+    private val drawn = IntArray(drawnStamp.size)
+    private var drawnCount = 0
+    private var frame = 0
+    private var lastCellPx = 0f
+
+    /** Sprites made ahead of the zoom so far, for tests. */
+    val spritesMadeAhead: Int get() = sprites.madeAhead
+
+    /** Every sprite made so far, ahead or on use, for tests. */
+    val spritesMade: Int get() = sprites.made
+
     private val bakePaint = Paint().apply { filterQuality = FilterQuality.None }
     private val spritePaint = Paint().apply { filterQuality = FilterQuality.Low }
     private val fill = Paint()
@@ -154,6 +169,8 @@ class CanvasRenderer(
             return
         }
         val spec = SpriteSpec.of(zoomDp, cell)
+        frame++
+        drawnCount = 0
         val col0 = maxOf(0, floor(-ox / cell).toInt())
         val col1 = minOf(pattern.width - 1, floor((viewport.width - ox) / cell).toInt())
         val row0 = maxOf(0, floor(-oy / cell).toInt())
@@ -167,6 +184,11 @@ class CanvasRenderer(
                 // A cell the sweep hasn't reached yet still looks like the selected color it was placed as.
                 val kind = if (effects.hidden(index, nowNanos)) SpriteKind.SELECTED else kindOf(game.isPlaced(index), slot, selectedSlot)
                 atlasSource(spec, slot, kind)
+                val drawnIndex = slot * SpriteCache.KINDS + kind.ordinal
+                if (drawnStamp[drawnIndex] != frame) {
+                    drawnStamp[drawnIndex] = frame
+                    drawn[drawnCount++] = drawnIndex
+                }
                 quads.add(ox + col * cell, top, cell, src[0], src[1], spec.px)
                 if (quads.full) drawQuads(canvas)
                 index++
@@ -175,6 +197,26 @@ class CanvasRenderer(
         drawQuads(canvas)
         if (spec.facets) drawGlints(canvas, viewport, effects, nowNanos)
         drawPulse(canvas, game, viewport, spec, effects, nowNanos)
+        buildAhead(spec, zoomDp, cell)
+    }
+
+    /**
+     * While the zoom moves, makes this frame's sprites in the bucket it reaches next, within [AHEAD_BUDGET_NS] per
+     * frame (at least one sprite), so the frame that switches buckets has nothing left to draw (#227). The bucket
+     * isn't drawn until then, so nothing is uploaded for it before the switch either.
+     */
+    private fun buildAhead(spec: SpriteSpec, zoomDp: Float, cell: Float) {
+        val moved = cell - lastCellPx
+        val first = lastCellPx == 0f
+        lastCellPx = cell
+        if (first || abs(moved) < MIN_ZOOM_MOVE_PX) return
+        val next = SpriteSpec.next(spec, zoomDp, cell, zoomingIn = moved > 0f) ?: return
+        val start = TimeSource.Monotonic.markNow()
+        for (i in 0 until drawnCount) {
+            val index = drawn[i]
+            val made = sprites.prepare(next, index / SpriteCache.KINDS, SPRITE_KINDS[index % SpriteCache.KINDS])
+            if (made && start.elapsedNow().inWholeNanoseconds >= AHEAD_BUDGET_NS) return
+        }
     }
 
     private fun kindOf(placed: Boolean, slot: Int, selectedSlot: Int): SpriteKind = when {
@@ -408,6 +450,13 @@ class CanvasRenderer(
         /** Numbers laid out ahead per frame: a few ms on a low-end phone, the first one with the font's load. */
         const val WARM_PER_FRAME = 2
         const val PULSE_GROW = 0.3f
+
+        /** Time per frame for building the next bucket ahead (#227): a few sprites on a low-end phone. */
+        const val AHEAD_BUDGET_NS = 2_000_000L
+
+        /** A cell size change smaller than this isn't a pinch. */
+        const val MIN_ZOOM_MOVE_PX = 0.05f
+        val SPRITE_KINDS = SpriteKind.entries.toTypedArray()
 
         /** Atkinson Hyperlegible Mono's hhea ascender and descender per em (984 and -316 of 1000; typo metrics agree). */
         const val NUMBER_ASCENT = 0.984f

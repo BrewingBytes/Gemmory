@@ -151,6 +151,20 @@ data class SpriteSpec(val px: Int, val raised: Boolean, val numbers: Boolean, va
             return ceil(2f.pow(step / STEPS_PER_DOUBLING) - 1e-3f).toInt().coerceAtLeast(ceil(cellPx).toInt())
         }
 
+        /**
+         * The bucket a pinch reaches next from [current] (#227): one step bigger when [zoomingIn], else one smaller.
+         * Null below the raised zoom (the bake draws there) or past the zoom cap.
+         */
+        fun next(current: SpriteSpec, zoomDp: Float, cellPx: Float, zoomingIn: Boolean): SpriteSpec? {
+            if (cellPx <= 0f) return null
+            val target = if (zoomingIn) current.px + 0.5f else current.px / STEP - 0.5f
+            val zoom = zoomDp * target / cellPx
+            if (zoom < CanvasZoom.RAISED_MIN_DP || zoom > CanvasZoom.MAX_DP) return null
+            return of(zoom, target).takeIf { it != current }
+        }
+
+        private val STEP = 2f.pow(1f / STEPS_PER_DOUBLING)
+
         fun of(zoomDp: Float, cellPx: Float) = SpriteSpec(
             px = bucketPx(cellPx),
             raised = zoomDp >= CanvasZoom.RAISED_MIN_DP,
@@ -169,6 +183,10 @@ data class SpriteSpec(val px: Int, val raised: Boolean, val numbers: Boolean, va
  * ([clear]), since a style switch is rare and keeping every style's sprites would grow each atlas. Moving to a new bucket
  * keeps the last one, so a pinch that wobbles across a bucket edge doesn't remake anything; the bucket before that
  * is dropped and its payload handed to the next new bucket for reuse.
+ *
+ * During a pinch the renderer builds the next bucket ahead ([prepare], #227): a few of its sprites per frame into a
+ * bucket that isn't drawn yet, which the zoom then switches to with its sprites already made. On the Galaxy A06 each
+ * switch otherwise drew a whole bucket's sprites in one frame (7-51 ms of draw).
  */
 class SpriteCache<B : Any, T : Any>(
     private val slots: Int,
@@ -181,6 +199,16 @@ class SpriteCache<B : Any, T : Any>(
 
     private var current: Bucket? = null
     private var previous: Bucket? = null
+
+    /** The bucket being built ahead of the zoom ([prepare]); not drawn until the zoom reaches its spec. */
+    private var ahead: Bucket? = null
+
+    /** A dropped bucket's payload, for the next new bucket to reuse. */
+    private var spare: B? = null
+
+    /** Sprites made ahead so far ([prepare]), for tests. */
+    var madeAhead = 0
+        private set
 
     /** Sprites made so far, for tests. */
     var made = 0
@@ -202,21 +230,51 @@ class SpriteCache<B : Any, T : Any>(
         return make(bucket.payload, spec, slot, kind).also { bucket.sprites[index] = it }
     }
 
+    /**
+     * Makes [slot]'s [kind] sprite in the bucket for [spec] ahead of use, unless it's made already. A spec that is the
+     * current or the last bucket is skipped: those are kept anyway. True when a sprite was made.
+     */
+    fun prepare(spec: SpriteSpec, slot: Int, kind: SpriteKind): Boolean {
+        if (current?.spec == spec || previous?.spec == spec) return false
+        val bucket = ahead?.takeIf { it.spec == spec } ?: run {
+            ahead?.let { drop(it) }
+            Bucket(spec, newBucket(spec, takeSpare())).also {
+                buckets++
+                ahead = it
+            }
+        }
+        val index = slot * KINDS + kind.ordinal
+        if (bucket.sprites[index] != null) return false
+        made++
+        madeAhead++
+        bucket.sprites[index] = make(bucket.payload, spec, slot, kind)
+        return true
+    }
+
     /** Drops every sprite (the screen's density or the highlight style changed). */
     fun clear() {
         current = null
         previous = null
+        ahead = null
+        spare = null
     }
 
     private fun bucketFor(spec: SpriteSpec): Bucket {
         current?.let { if (it.spec == spec) return it }
-        val reused = previous?.takeIf { it.spec == spec }
-        val evicted = if (reused == null) previous else null
+        val reused = previous?.takeIf { it.spec == spec } ?: ahead?.takeIf { it.spec == spec }?.also { ahead = null }
+        if (reused !== previous) previous?.let { drop(it) }
         previous = current
-        val bucket = reused ?: Bucket(spec, newBucket(spec, evicted?.payload)).also { buckets++ }
+        val bucket = reused ?: Bucket(spec, newBucket(spec, takeSpare())).also { buckets++ }
         current = bucket
         return bucket
     }
+
+    /** [bucket] is no longer kept: its payload waits for the next new bucket. */
+    private fun drop(bucket: Bucket) {
+        spare = bucket.payload
+    }
+
+    private fun takeSpare(): B? = spare.also { spare = null }
 
     companion object {
         val KINDS = SpriteKind.entries.size
