@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "issuedAt": 1795608057,
+  "issuedAt": 1796299280,
   "pictures": [
     {
       "id": "garden-roses",
@@ -2746,5 +2746,6 @@
         "ja": "野生の動物"
       }
     }
-  ]
+  ],
+  "minAndroidVersionCode": 33
 }
