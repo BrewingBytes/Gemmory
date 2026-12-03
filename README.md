@@ -117,6 +117,8 @@ The same workflow runs `CanvasFrameTimingTest` (#54, design doc → #10 note) on
 
 Real ads (T34): release builds take the production AdMob IDs from the committed `gradle.properties` (`gemmory.admob.appId`, `gemmory.admob.rewardedUnit`, `gemmory.admob.interstitialUnit`, and from 1.0.7 the ad spots' `bonusUnit`, `giftUnit`, `againUnit` and `rewardedInterstitialUnit`; they aren't secret). `:shared:validateReleaseAdIds` runs first in every release build and fails it when any is missing, blank or Google's test publisher, so a release can't ship test ads or none. Debug builds and connected tests always use Google's test IDs. Unity Ads bids through AdMob mediation with no Unity IDs in the app (they live in the AdMob console). Console setup, test mode and rollback: [docs/play-compliance.md](docs/play-compliance.md) → Real ads.
 
+What the ads earn: `tools/admob/gemmory_ads.py` prints Gemmory's impressions and estimated earnings for today, this week, this month and all time (`--days 14` adds a day-by-day table), from the AdMob API's mediation report (AdMob plus Unity bidding), read-only. Its docstring has the one-time setup: a Desktop OAuth client in `~/.config/gemmory_ads/` and `--login`. The client secret and token stay in that folder, never in the repo.
+
 The app icon (launcher foreground and monochrome, and the 512×512 Play Store icon `tools/store/icon-512.png`) comes from `tools/store/icon.py`; its docstring has the render command.
 
 A release candidate is the `main` commit with the version bump: tag it `v<versionName>` (`git tag v0.3.2 && git push origin v0.3.2`). The tag starts the Test Lab encoder smoke and the frame-timing check (4 of the day's 5 runs); upload the AAB to Play only after both pass.
