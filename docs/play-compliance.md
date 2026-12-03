@@ -92,6 +92,8 @@ Declare only these. Everything else is **not collected**.
 
 **Rate and Share in Settings (#210), checked 2026-12-02: no new data type.** Two rows: Rate opens Play's page for the app, Share hands the system share sheet a fixed line and the `utm_source=invite` Play link (no user content, nothing about the player). Two new events, `rate_app_tapped` and `share_app_tapped`, with no parameters: App interactions, already declared and consent-gated like every event. The privacy policy names them.
 
+**How to play (#211), checked 2026-12-02: no new data type.** A static help screen; Show tips again clears the three hint flags on the phone. Two new events with no parameters, `how_to_play_opened` and `tips_reset`: App interactions, already declared and consent-gated. The privacy policy names them.
+
 **"Republish the privacy policy"** in the older entries above means merging the change to `docs/privacy-policy.md`: the URL in Play Console is that file on `main`, so it's live as soon as the PR merges. Nothing else to do.
 
 **"Shared" vs "service provider":** Crashlytics, Analytics (with sharing settings off, see Firebase Console below) and ML Kit process data for us, so they are not "shared". AdMob's disclosure says it "collects and shares" its four types, and Unity's marks every type it collects as shared, so every type either ad SDK touches is marked shared.

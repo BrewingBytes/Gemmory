@@ -91,6 +91,7 @@ import com.brewingbytes.gemmory.reminder.NotificationPermission
 import com.brewingbytes.gemmory.reminder.ReminderAskSheet
 import com.brewingbytes.gemmory.reminder.ReminderTap
 import com.brewingbytes.gemmory.reminder.Reminders
+import com.brewingbytes.gemmory.settings.HowToPlayScreen
 import com.brewingbytes.gemmory.settings.MEMBERSHIP_TAG
 import com.brewingbytes.gemmory.settings.SettingsScreen
 import com.brewingbytes.gemmory.ui.GemmoryTheme
@@ -636,8 +637,13 @@ class MainActivity : ComponentActivity() {
             }
             Route.Settings -> {
                 SendAchievementsWhileShown(app.achievements)
-                SettingsScreen(onBack = { stack.pop() }, onMembership = { openVip(MEMBERSHIP_TAG, "membership") })
+                SettingsScreen(
+                    onBack = { stack.pop() },
+                    onMembership = { openVip(MEMBERSHIP_TAG, "membership") },
+                    onHowToPlay = { stack.push(Route.HowToPlay) },
+                )
             }
+            Route.HowToPlay -> HowToPlayScreen(onBack = { stack.pop() })
             Route.Paywall -> {
                 val prices by app.billing.prices.collectAsStateWithLifecycle()
                 val purchase by app.billing.purchase.collectAsStateWithLifecycle()

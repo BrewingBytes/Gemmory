@@ -81,5 +81,13 @@ class CoachHints(private val prefs: KeyValueStore) {
     companion object {
         /** Their key-value file ([StorageLayout.Prefs]). */
         const val FILE = StorageLayout.Prefs.HINTS
+
+        /**
+         * How to play → Show tips again (#211): every hint shows again, once, from the next canvas. Only the hints'
+         * flags go; the file's other keys stay.
+         */
+        fun forgetShown(prefs: KeyValueStore) {
+            prefs.edit { CoachHint.entries.forEach { remove(it.key) } }
+        }
     }
 }

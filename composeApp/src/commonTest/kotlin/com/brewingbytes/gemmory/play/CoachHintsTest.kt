@@ -82,4 +82,22 @@ class CoachHintsTest {
         hints.expire(CoachHint.PICK_COLOR)
         assertEquals(CoachHint.ZOOM_IN, hints.current)
     }
+
+    /** #211: Show tips again forgets every hint, keeps the file's other keys, and the hints show again. */
+    @Test
+    fun showTipsAgainBringsEveryHintBack() {
+        prefs.edit { putBoolean("other", true) }
+        hints.onOpened(4f)
+        hints.onZoom(16f)
+        hints.onPlaced()
+        hints.onTapZoom()
+        hints.expire(CoachHint.TAP_ZOOMED)
+        assertTrue(CoachHint.entries.all(hints::wasShown))
+        CoachHints.forgetShown(prefs)
+        assertTrue(CoachHint.entries.none(hints::wasShown))
+        assertTrue(prefs.getBoolean("other", false))
+        val again = CoachHints(prefs)
+        again.onOpened(4f)
+        assertEquals(CoachHint.ZOOM_IN, again.current)
+    }
 }

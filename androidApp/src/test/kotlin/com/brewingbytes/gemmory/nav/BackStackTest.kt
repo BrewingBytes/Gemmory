@@ -141,7 +141,7 @@ class BackStackTest {
         val saved = stack.routes.map(Route::encode)
         assertEquals(listOf("gallery", "completion:PHOTO:photo-1"), saved)
         assertEquals(listOf(Route.Gallery, Route.Completion(photo, fresh = false)), BackStack(saved.mapNotNull(Route::decode)).routes)
-        for (r in listOf(Route.Settings, Route.Crop, Route.Size, Route.Preview, Route.Canvas(starter), Route.StreakDay(photo, true), Route.StreakDay(starter, false), Route.Streak("chip"))) {
+        for (r in listOf(Route.Settings, Route.HowToPlay, Route.Crop, Route.Size, Route.Preview, Route.Canvas(starter), Route.StreakDay(photo, true), Route.StreakDay(starter, false), Route.Streak("chip"))) {
             assertEquals(r, Route.decode(Route.encode(r)))
         }
     }

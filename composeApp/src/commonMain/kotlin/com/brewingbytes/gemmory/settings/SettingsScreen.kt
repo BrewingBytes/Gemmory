@@ -65,13 +65,18 @@ class SettingsSlots(
      * Stage 5 (gemmory-ios.md, parity checklist).
      */
     val rateApp: (() -> Unit)? = null,
+    /**
+     * How to play (#211): opens [HowToPlayScreen], a shared screen, through the platform's navigation. Null hides the
+     * row until the iOS shell routes it (gemmory-ios.md, parity table).
+     */
+    val howToPlay: (() -> Unit)? = null,
     /** Share Gemmory (#210): the system share sheet with the invite line and link. Null hides the row, as [rateApp]. */
     val shareApp: (() -> Unit)? = null,
 )
 
 /**
  * Settings (design system, Settings): Sound, Haptics, Music and Music volume (T42), Milestones (#35), [SettingsSlots.reminders],
- * Selected color (#19, opens its sheet), [SettingsSlots.account], Rate Gemmory and Share Gemmory (#210, where the
+ * Selected color (#19, opens its sheet), [SettingsSlots.account], How to play (#211), Rate Gemmory and Share Gemmory (#210, where the
  * platform fills them), Delete all photo canvases, Privacy policy,
  * [SettingsSlots.debug], Version ([version], the app's own). Shared since T64 (iOS Stage 1c).
  */
@@ -125,7 +130,13 @@ fun SettingsScreen(onBack: () -> Unit, version: String, slots: SettingsSlots = S
                 )
             }
             slots.account()
-            // Rate and Share (#210): plain rows, a tap and nothing more (no prompt anywhere).
+            // How to play (#211), then Rate and Share (#210): plain rows, a tap and nothing more (no prompt anywhere).
+            slots.howToPlay?.let { open ->
+                LinkRow(words.text("how_title"), HOW_TO_PLAY_ROW_TAG) {
+                    graph.analytics.log(AnalyticsEvent.howToPlayOpened)
+                    open()
+                }
+            }
             slots.rateApp?.let { rate ->
                 LinkRow(words.text("settings_rate"), RATE_TAG) {
                     graph.analytics.log(AnalyticsEvent.rateAppTapped)
@@ -203,6 +214,7 @@ fun SettingsScreen(onBack: () -> Unit, version: String, slots: SettingsSlots = S
 private const val DELETE_ALL_TAG = "settings-delete-all"
 
 const val RATE_TAG = "settings-rate"
+const val HOW_TO_PLAY_ROW_TAG = "settings-how-to-play"
 const val SHARE_APP_TAG = "settings-share-app"
 
 /** A plain bone row that does one thing (Rate, Share): built like Privacy policy. */

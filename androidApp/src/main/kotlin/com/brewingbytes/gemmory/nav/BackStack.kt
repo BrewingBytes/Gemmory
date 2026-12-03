@@ -13,6 +13,9 @@ sealed interface Route {
 
     data object Settings : Route
 
+    /** How to play (#211): from Settings. */
+    data object HowToPlay : Route
+
     /** VIP and remove-ads (#8): from the gallery's "VIP", Settings' Membership row or a rewarded sheet's VIP text. */
     data object Paywall : Route
 
@@ -49,6 +52,7 @@ sealed interface Route {
         fun encode(route: Route): String = when (route) {
             Gallery -> "gallery"
             Settings -> "settings"
+            HowToPlay -> "howtoplay"
             Paywall -> "paywall"
             Crop -> "crop"
             Size -> "size"
@@ -67,6 +71,7 @@ sealed interface Route {
             return when (parts[0]) {
                 "gallery" -> Gallery
                 "settings" -> Settings
+                "howtoplay" -> HowToPlay
                 "paywall" -> Paywall
                 "crop" -> Crop
                 "size" -> Size

@@ -286,6 +286,12 @@ data class AnalyticsEvent(val name: String, val params: Map<String, Any> = empty
         /** Settings → Share Gemmory was tapped (#210): the share sheet opens with the `utm_source=invite` link. */
         val shareAppTapped = AnalyticsEvent("share_app_tapped")
 
+        /** Settings → How to play opened (#211). */
+        val howToPlayOpened = AnalyticsEvent("how_to_play_opened")
+
+        /** How to play → Show tips again (#211): the first-time hints will show again. */
+        val tipsReset = AnalyticsEvent("tips_reset")
+
         /**
          * A time-lapse was encoded (not a cached re-share): how long it took on this phone and how it ended (eng
          * finding 16). [outcome] as in EncodeManager.outcomeName.

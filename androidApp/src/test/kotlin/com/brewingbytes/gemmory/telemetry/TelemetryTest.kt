@@ -322,6 +322,9 @@ class TelemetryTest {
         // #210: the Settings rows.
         assertEquals(AnalyticsEvent("rate_app_tapped"), AnalyticsEvent.rateAppTapped)
         assertEquals(AnalyticsEvent("share_app_tapped"), AnalyticsEvent.shareAppTapped)
+        // #211: How to play.
+        assertEquals(AnalyticsEvent("how_to_play_opened"), AnalyticsEvent.howToPlayOpened)
+        assertEquals(AnalyticsEvent("tips_reset"), AnalyticsEvent.tipsReset)
         // #29: a photo canvas carries its color choice; a picture has none.
         assertEquals(AnalyticsEvent("photo_canvas_started", mapOf("colors" to "fewer")), AnalyticsEvent.photoCanvasStarted(ColorChoice.FEWER))
         assertEquals(
