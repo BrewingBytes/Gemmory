@@ -74,7 +74,7 @@ final class StageZeroChecksTests: XCTestCase {
 
     private func openChecks(language: String) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-AppleLanguages", "(\(language))"]
+        app.launchArguments = ["-spike", "-AppleLanguages", "(\(language))"]
         app.launch()
         let checks = app.descendants(matching: .any)["checks"]
         XCTAssertTrue(checks.waitForExistence(timeout: 20))

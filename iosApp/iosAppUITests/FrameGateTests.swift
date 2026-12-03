@@ -9,7 +9,7 @@ final class FrameGateTests: XCTestCase {
 
     func testPanAndZoomLargestCanvas() throws {
         let app = XCUIApplication()
-        app.launchArguments = ["-bench"]
+        app.launchArguments = ["-spike", "-bench"]
         let metric = XCTOSSignpostMetric(subsystem: "com.brewingbytes.gemmory", category: "frame", name: "draw")
         let options = XCTMeasureOptions()
         options.iterationCount = 1
