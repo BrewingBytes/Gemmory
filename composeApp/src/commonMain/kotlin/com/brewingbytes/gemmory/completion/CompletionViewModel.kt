@@ -221,6 +221,14 @@ class CompletionViewModel(
         }
     }
 
+    /**
+     * The screen came back to the front (OV-1a): an encode of [ref] the system stopped in the background (iOS, eng D4)
+     * leaves its notice now. Once-only like [load]'s check, so the two never show it twice.
+     */
+    fun recheckKilledNotice(ref: CanvasRef) {
+        viewModelScope.launch { if (shares.takeKilledNotice(ref)) killedNotice = true }
+    }
+
     private fun finishedOf(ref: CanvasRef, opened: CanvasStore.Opened.Ready): Finished {
         val pattern = opened.grid.pattern
         val cellPx = (720 / pattern.width).coerceIn(4, 24)

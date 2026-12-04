@@ -82,11 +82,11 @@ class EncodeCancelTest {
     fun cancelMidEncodeLeavesNoFile() {
         manager.share(request)
         awaitRunningPast(20)
-        assertTrue(manager.markerOf(ref).exists())
+        assertTrue(manager.markerFile(ref).exists())
         manager.cancel(ref)
         awaitStopped()
         assertEquals(emptyList(), files())
-        assertFalse(manager.markerOf(ref).exists())
+        assertFalse(manager.markerFile(ref).exists())
     }
 
     @Test
@@ -96,7 +96,7 @@ class EncodeCancelTest {
         exists = false
         runBlocking { manager.cancelAndClear(ref) }
         assertEquals(emptyList(), files())
-        assertFalse(manager.markerOf(ref).exists())
+        assertFalse(manager.markerFile(ref).exists())
     }
 
     @Test

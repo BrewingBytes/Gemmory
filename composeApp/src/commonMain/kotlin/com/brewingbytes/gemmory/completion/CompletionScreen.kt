@@ -72,6 +72,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.brewingbytes.gemmory.game.FinishCelebration
@@ -114,6 +115,9 @@ fun CompletionScreen(
     onPlayAgain: () -> Unit,
 ) {
     LaunchedEffect(ref) { vm.load(ref) }
+    // OV-1a: iOS usually keeps the app alive when it stops an encode in the background (eng D4), so the notice is looked
+    // for on every return to the front, not only on load.
+    LifecycleEventEffect(Lifecycle.Event.ON_START) { vm.recheckKilledNotice(ref) }
     // T56: decided before the text fades in, so the row is in the column from the start and the picture never resizes.
     LaunchedEffect(ref, fresh) { if (fresh) vm.decideWhereFound(ref) }
     val reducedMotion = rememberReducedMotion()
