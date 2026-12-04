@@ -487,6 +487,7 @@
     <string name="play_time_minutes">%1$d min</string>
     <string name="play_time_hours">%1$d godz. %2$d min</string>
     <string name="completion_killed">Film się zatrzymał, gdy aplikacja została zamknięta. Dotknij Udostępnij, aby spróbować ponownie.</string>
+    <string name="completion_stopped_background">Film się zatrzymał, gdy Gemmory działało w tle. Dotknij Udostępnij, aby spróbować ponownie.</string>
     <string name="completion_play_again">Zagraj jeszcze raz</string>
     <string name="completion_picture">Ukończony obraz</string>
     <string name="where_found_question">Skąd znasz Gemmory?</string>
@@ -522,6 +523,10 @@
     <string name="shared_mystery">obraz-niespodzianka</string>
     <string name="share_making">Tworzymy twój film</string>
     <string name="share_making_line">Kilka sekund blasku. Nie zamykaj aplikacji.</string>
+    <string name="share_keep_open">Nie zamykaj Gemmory, dopóki film nie będzie gotowy.</string>
+    <string name="share_ready">Twój film jest gotowy</string>
+    <string name="share_video">Udostępnij film</string>
+    <string name="photos_add_usage">Zapisuj filmy i obrazy z Gemmory w Zdjęciach.</string>
     <string name="share_picture_title">Zamiast tego obrazek</string>
     <string name="share_picture_progress">Ten telefon nie obsługuje filmów, więc zamiast tego masz obrazek z postępem.</string>
     <string name="share_picture_before_after">Ten telefon nie obsługuje filmów, więc zamiast tego masz obrazek przed/po.</string>

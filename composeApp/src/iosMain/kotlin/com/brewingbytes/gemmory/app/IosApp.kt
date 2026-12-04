@@ -53,8 +53,8 @@ import platform.Foundation.NSBundle
  * and the 300 ms push (design system → iOS → Back). Routes of later stages (Paywall, streak) go back to the gallery.
  */
 @Composable
-fun IosApp(services: IosServices, graph: AppGraph, picker: PhotoPicking) {
-    CompositionLocalProvider(LocalAppGraph provides graph, LocalShellUi provides IosShellUi) {
+fun IosApp(services: IosServices, graph: AppGraph, picker: PhotoPicking, shell: IosShellUi) {
+    CompositionLocalProvider(LocalAppGraph provides graph, LocalShellUi provides shell) {
         GemmoryTheme(graph.words) {
             val stack = rememberSaveable(saver = BackStack.saver) { BackStack() }
             Routes(stack, services, picker)

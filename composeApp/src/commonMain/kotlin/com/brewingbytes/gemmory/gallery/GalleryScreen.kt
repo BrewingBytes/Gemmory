@@ -138,6 +138,7 @@ import com.brewingbytes.gemmory.ads.LocalAdSpots
 import com.brewingbytes.gemmory.ads.Spot
 import com.brewingbytes.gemmory.policy.ShareLanding
 import com.brewingbytes.gemmory.share.LandingUi
+import com.brewingbytes.gemmory.share.shareAnchor
 import androidx.compose.animation.core.Animatable
 import androidx.compose.ui.graphics.graphicsLayer
 import com.brewingbytes.gemmory.app.LocalShellUi
@@ -1166,6 +1167,8 @@ private fun TileView(
     Column(
         Modifier
             .testTag(tileTag(tile.ref))
+            // Design D5: the iPad share sheet opens as a popover on the tile whose ⋮ menu asked for it.
+            .shareAnchor()
             .combinedClickable(
                 onClick = { onOpen(tile) },
                 onLongClickLabel = if (locked) null else strings.text("a11y_more_options"),

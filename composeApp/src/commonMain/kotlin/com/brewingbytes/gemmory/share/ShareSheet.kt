@@ -42,6 +42,8 @@ import com.brewingbytes.gemmory.ui.QuietButton
  * Share progress sheet (design system, Share progress sheet; design D8). Shown while an encode runs and for the
  * results that need words; a finished video goes straight to the share sheet, and Idle shows nothing. Dismissing it
  * while it runs is a Cancel. [progress]: a share before the last gem (#36), whose picture shows "So far", not "After".
+ * [makingLine]: the line under the title while it runs, the platform's ([com.brewingbytes.gemmory.app.EncodeCopy]).
+ * [ready]: the video finished while the app was in the background (iOS, design D4), so it waits for "Share video".
  */
 @Composable
 fun ShareSheet(
@@ -55,11 +57,14 @@ fun ShareSheet(
     onClose: () -> Unit,
     returnFocusTo: String? = null,
     progress: Boolean = false,
+    makingLine: String = "share_making_line",
+    ready: Boolean = false,
+    onShareVideo: () -> Unit = {},
 ) {
     val words = LocalWords.current
     when (state) {
         is EncodeState.Running -> GemSheet(words.text("share_making"), onCancel, returnFocusTo) {
-            Text(words.text("share_making_line"), style = GemType.body, color = GemColors.Bone)
+            Text(words.text(makingLine), style = GemType.body, color = GemColors.Bone)
             Spacer(Modifier.height(20.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 ProgressBar(state.percent, Modifier.weight(1f))
@@ -97,7 +102,12 @@ fun ShareSheet(
         EncodeState.DiskFull -> GemSheet(words.text("share_making"), onClose, returnFocusTo) {
             Text(words.text("share_disk_full"), style = GemType.body, color = GemColors.Bone)
         }
-        EncodeState.Idle, is EncodeState.Video -> Unit
+        is EncodeState.Video -> if (ready) {
+            GemSheet(words.text("share_ready"), onClose, returnFocusTo) {
+                PrimaryButton(words.text("share_video"), onShareVideo, Modifier.fillMaxWidth().testTag("share-video"))
+            }
+        }
+        EncodeState.Idle -> Unit
     }
 }
 

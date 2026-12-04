@@ -1,3 +1,4 @@
+import BackgroundTasks
 import Security
 import CryptoKit
 import SwiftUI
@@ -29,7 +30,8 @@ struct ComposeView: UIViewControllerRepresentable {
                 probe: SignpostProbe(), autoBench: args.contains("-bench"), reset: args.contains("-reset"))
         }
         return GemmoryViewControllerKt.GemmoryViewController(
-            cipher: KeychainPhotoCipher(), reset: args.contains("-reset"), photoFixture: args.contains("-photo-fixture"))
+            cipher: KeychainPhotoCipher(), background: BackgroundEncoder(), reset: args.contains("-reset"),
+            photoFixture: args.contains("-photo-fixture"))
     }
 
     func updateUIViewController(_ uiViewController: UIViewController, context: Context) {}
@@ -142,5 +144,103 @@ enum PhotoCipherCheck {
         let again = KeychainPhotoCipher(service: "com.brewingbytes.gemmory.cipher-check-a")
         guard again.open(sealed: box) == plain else { return "cipher-check: the key didn't persist" }
         return "cipher-check: ok"
+    }
+}
+
+
+/// The time-lapse encodes' background (design D4, eng D22): the screen stays awake while one runs, and iOS is asked for
+/// time to finish it if the player leaves. On iOS 26 that's a continued processing task, with the system's progress card
+/// ("Making your video" over the picture's title) and its Cancel; before 26 an ordinary background task, so a short
+/// encode still finishes and a long one stops when the time runs out, which the completion screen then says once.
+/// The frames are drawn on the CPU (Skia), so the task asks for no GPU. Kotlin calls this on the main thread.
+final class BackgroundEncoder: BackgroundEncodes {
+    private var task: AnyObject?
+    private var legacy: UIBackgroundTaskIdentifier = .invalid
+    private var onExpired: (() -> Void)?
+    private var onCancelled: (() -> Void)?
+    private var count = 0
+
+    func continuesInBackground() -> Bool {
+        if #available(iOS 26.0, *) { return true }
+        return false
+    }
+
+    func began(title: String, subtitle: String, onExpired: @escaping () -> Void, onCancelled: @escaping () -> Void) {
+        self.onExpired = onExpired
+        self.onCancelled = onCancelled
+        UIApplication.shared.isIdleTimerDisabled = true
+        if #available(iOS 26.0, *), submitContinued(title: title, subtitle: subtitle) { return }
+        legacy = UIApplication.shared.beginBackgroundTask(withName: "encode") { [weak self] in
+            DispatchQueue.main.async { self?.expired() }
+        }
+    }
+
+    func progress(fraction: Double) {
+        if #available(iOS 26.0, *), let task = task as? BGContinuedProcessingTask {
+            task.progress.totalUnitCount = 1000
+            task.progress.completedUnitCount = Int64(max(0, min(1, fraction)) * 1000)
+        }
+    }
+
+    func ended(finished: Bool) {
+        UIApplication.shared.isIdleTimerDisabled = false
+        onExpired = nil
+        onCancelled = nil
+        if #available(iOS 26.0, *), let task = task as? BGContinuedProcessingTask {
+            task.setTaskCompleted(success: finished)
+        }
+        task = nil
+        if legacy != .invalid {
+            UIApplication.shared.endBackgroundTask(legacy)
+            legacy = .invalid
+        }
+    }
+
+    /// iOS ran out of time for the encode, or took it back: every running encode stops and keeps its notice.
+    private func expired() {
+        let expire = onExpired
+        ended(finished: false)
+        expire?()
+    }
+
+    /// iOS 26: one request per encode run, under its own identifier (`Info.plist` permits `<bundle id>.encode.*`).
+    @available(iOS 26.0, *)
+    private func submitContinued(title: String, subtitle: String) -> Bool {
+        count += 1
+        let identifier = "\(Bundle.main.bundleIdentifier ?? "com.brewingbytes.gemmory").encode.\(count)"
+        let registered = BGTaskScheduler.shared.register(forTaskWithIdentifier: identifier, using: .main) { [weak self] task in
+            guard let self, let task = task as? BGContinuedProcessingTask else { return }
+            guard self.onExpired != nil else {
+                // The encode finished before iOS started the task.
+                task.setTaskCompleted(success: true)
+                return
+            }
+            self.task = task
+            task.expirationHandler = { [weak self] in
+                DispatchQueue.main.async { self?.stoppedBySystem() }
+            }
+        }
+        guard registered else { return false }
+        let request = BGContinuedProcessingTaskRequest(identifier: identifier, title: title, subtitle: subtitle)
+        // Started from the player's tap: run now or not at all, never queued for later.
+        request.strategy = .fail
+        do {
+            try BGTaskScheduler.shared.submit(request)
+            return true
+        } catch {
+            return false
+        }
+    }
+
+    /// The card's Cancel and the system's own stop both end the task here. In the foreground only the player's Cancel
+    /// can, so that's a Cancel; in the background it counts as stopped, the notice telling the player once.
+    private func stoppedBySystem() {
+        if UIApplication.shared.applicationState == .active {
+            let cancel = onCancelled
+            ended(finished: false)
+            cancel?()
+        } else {
+            expired()
+        }
     }
 }

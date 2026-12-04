@@ -66,6 +66,23 @@ class ShareLayoutTest {
     }
 
     @Test
+    fun withoutTheBadgeTheCardIsCenteredAgainAndTheRowTextStays() {
+        for ((w, h) in frames) for ((gw, gh) in grids) {
+            val with = ShareLayout.of(w, h, gw, gh, branded = true)
+            val without = ShareLayout.of(w, h, gw, gh, branded = true, badge = false)
+            val card = assertNotNull(without.card)
+            assertTrue(abs(card.top - (h - card.bottom)) <= 1, "${w}x$h ${gw}x$gh centered as one block (F10)")
+            assertTrue(card.top > with.card!!.top, "the block is shorter, so it starts lower")
+            assertEquals(with.card.picture.width to with.card.picture.height, card.picture.width to card.picture.height)
+            assertTrue(card.taglineBaseline < card.bottom, "the card's layer reaches under the tagline")
+            assertEquals(0, card.badge.width)
+            assertEquals(with.row!!.copy(badge = without.row!!.badge), without.row, "the row's text block stays where it is")
+            assertEquals(0, without.row.badge.width)
+            assertEquals(with.board, without.board)
+        }
+    }
+
+    @Test
     fun pinnedStarterAt1080() {
         val l = ShareLayout.of(1080, 1920, 24, 32, branded = true)
         assertEquals(BoardRect(0, 25, 1080, 1465), l.board)

@@ -452,6 +452,7 @@
     <string name="play_time_minutes">%1$d min</string>
     <string name="play_time_hours">%1$d h %2$d min</string>
     <string name="completion_killed">La vidéo s’est arrêtée à la fermeture de l’appli. Touche Partager pour réessayer.</string>
+    <string name="completion_stopped_background">La vidéo s’est arrêtée pendant que Gemmory était en arrière-plan. Touche Partager pour réessayer.</string>
     <string name="completion_play_again">Rejouer</string>
     <string name="completion_picture">Tableau terminé</string>
     <string name="where_found_question">Où as-tu trouvé Gemmory ?</string>
@@ -485,6 +486,10 @@
     <string name="shared_mystery">un tableau mystère</string>
     <string name="share_making">Création de ta vidéo</string>
     <string name="share_making_line">Quelques secondes d’éclat. Garde l’appli ouverte.</string>
+    <string name="share_keep_open">Ne ferme pas Gemmory avant la fin.</string>
+    <string name="share_ready">Ta vidéo est prête</string>
+    <string name="share_video">Partager la vidéo</string>
+    <string name="photos_add_usage">Enregistre tes vidéos et images Gemmory dans Photos.</string>
     <string name="share_picture_title">Voici plutôt une image</string>
     <string name="share_picture_progress">Ce téléphone ne prend pas en charge la vidéo, voici donc une image de ta progression.</string>
     <string name="share_picture_before_after">Ce téléphone ne prend pas en charge la vidéo, voici donc une image avant/après.</string>

@@ -116,6 +116,7 @@ import com.brewingbytes.gemmory.game.Sweep
 import com.brewingbytes.gemmory.game.TapAction
 import com.brewingbytes.gemmory.game.TapOutcome
 import com.brewingbytes.gemmory.render.CanvasRenderer as SharedCanvasRenderer
+import com.brewingbytes.gemmory.share.shareAnchor
 import com.brewingbytes.gemmory.storage.CanvasRef
 import com.brewingbytes.gemmory.telemetry.CanvasEntry
 import com.brewingbytes.gemmory.timelapse.ProgressShare
@@ -305,7 +306,7 @@ private fun TopBar(
             modifier = Modifier.weight(1f),
         )
         if (peek != null) PeekButton(peek, Modifier.padding(start = 4.dp))
-        if (onShare != null) IconAction(GemIcons.Share, words.text("action_share_progress"), onShare, Modifier.testTag(SHARE_PROGRESS_TAG))
+        if (onShare != null) IconAction(GemIcons.Share, words.text("action_share_progress"), onShare, Modifier.testTag(SHARE_PROGRESS_TAG).shareAnchor())
         if (progress != null) {
             val (placed, total) = progress
             Text(

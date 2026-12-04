@@ -1,10 +1,29 @@
 package com.brewingbytes.gemmory.app
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Canvas
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.unit.IntSize
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.brewingbytes.gemmory.converter.Pattern
+import com.brewingbytes.gemmory.render.decodeImage
 import com.brewingbytes.gemmory.settings.AppSettings
 import com.brewingbytes.gemmory.share.ProgressShareSession
+import com.brewingbytes.gemmory.share.ShareSheet
+import com.brewingbytes.gemmory.timelapse.EncodeState
+import com.brewingbytes.gemmory.timelapse.IosEncodeRequest
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
 import platform.UIKit.UIImpactFeedbackGenerator
 import platform.UIKit.UIImpactFeedbackStyle
 import platform.UIKit.UINotificationFeedbackGenerator
@@ -13,16 +32,84 @@ import kotlin.time.TimeSource
 
 /**
  * The iOS shell's slots (iOS Stage 2). Haptics follow the design system's iOS table on the nearest UIKit generators.
- * Still to come in Stage 2: the share sheet and the Share progress host with the encoder (PR 3), and the sounds and
- * the Core Haptics patterns of a tool's batch and the finish crescendo with the audio session. The canvas always draws
- * the shared renderer (no R10-8 legacy switch on iOS).
+ * The share sheet is the system's ([IosShareSheet], design D5), and the Share progress host draws the shared sheet over
+ * [IosEncodes] with iOS's background copy (design D4). Still to come in Stage 2: the sounds and the Core Haptics
+ * patterns of a tool's batch and the finish crescendo with the audio session. The canvas always draws the shared
+ * renderer (no R10-8 legacy switch on iOS).
  */
-object IosShellUi : ShellUi {
-    @Composable
-    override fun ProgressShareHost(session: ProgressShareSession, returnFocusTo: String?) = Unit
+class IosShellUi(private val sheet: IosShareSheet, private val background: BackgroundEncodes) : ShellUi {
+    /**
+     * Design D4: "Keep Gemmory open until it's done." where the encode can't go on in the background (before iOS 26),
+     * the stopped-in-the-background notice, and a video finished while away waits for "Share video".
+     */
+    override val encodeCopy: EncodeCopy
+        get() = EncodeCopy(
+            makingLine = if (background.continuesInBackground()) "share_making_line" else "share_keep_open",
+            stoppedNotice = "completion_stopped_background",
+            readyOnReturn = true,
+        )
 
     @Composable
-    override fun rememberFinishedShare(): FinishedShare = remember { FinishedShare { _, _ -> } }
+    override fun ProgressShareHost(session: ProgressShareSession, returnFocusTo: String?) {
+        // The sessions this shell makes are its own (`IosServices.progressSharing`).
+        val sharing = session as? IosProgressSharing ?: return
+        val request = sharing.request ?: return
+        val graph = LocalAppGraph.current
+        val encode by remember(request.ref) { graph.timelapses.state(request.ref) }.collectAsStateWithLifecycle()
+        val lifecycle = LocalLifecycleOwner.current.lifecycle
+        var ready by remember(request) { mutableStateOf(false) }
+        LaunchedEffect(encode) {
+            val video = encode as? EncodeState.Video
+            if (video == null) {
+                ready = false
+                return@LaunchedEffect
+            }
+            // Finished while the app was in the background: it waits for "Share video" (design D4).
+            if (!lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+                ready = true
+                return@LaunchedEffect
+            }
+            lifecycle.currentStateFlow.first { it.isAtLeast(Lifecycle.State.RESUMED) }
+            sheet.open(video.path, null, request.title)
+            sharing.handled()
+        }
+        val picture = encode is EncodeState.Picture
+        val thumbs by produceState<Pair<ImageBitmap, ImageBitmap>?>(null, request, picture) {
+            value = if (picture) withContext(Dispatchers.Default) { thumbs(graph, request) } else null
+        }
+        ShareSheet(
+            state = encode,
+            before = thumbs?.first,
+            after = thumbs?.second,
+            aspect = request.pattern.width / request.pattern.height.toFloat(),
+            onCancel = sharing::cancel,
+            onSharePicture = {
+                (encode as? EncodeState.Picture)?.let { sheet.open(it.path, null, request.title) }
+                sharing.handled()
+            },
+            onTryAgain = sharing::tryAgain,
+            onClose = sharing::handled,
+            returnFocusTo = returnFocusTo,
+            progress = true,
+            makingLine = encodeCopy.makingLine,
+            ready = ready,
+            onShareVideo = {
+                (encode as? EncodeState.Video)?.let { sheet.open(it.path, null, request.title) }
+                sharing.handled()
+            },
+        )
+    }
+
+    @Composable
+    override fun rememberFinishedShare(): FinishedShare = remember {
+        FinishedShare { finished, result ->
+            when (result) {
+                is EncodeState.Video -> sheet.open(result.path, result.feedPath, finished.title)
+                is EncodeState.Picture -> sheet.open(result.path, null, finished.title)
+                else -> Unit
+            }
+        }
+    }
 
     @Composable
     override fun rememberFeedback(): ScreenFeedback {
@@ -32,6 +119,22 @@ object IosShellUi : ShellUi {
 
     @Composable
     override fun rememberLegacyCanvas(pattern: Pattern, mystery: Boolean): LegacyCanvas? = null
+
+    /** The fallback sheet's "Before" (the cropped photo or the empty tint grid) and "So far" (the canvas as shared). */
+    private fun thumbs(graph: AppGraph, request: IosEncodeRequest): Pair<ImageBitmap, ImageBitmap> {
+        val pattern = request.pattern
+        val cellPx = (720 / pattern.width).coerceIn(4, 24)
+        val placed = BooleanArray(pattern.cells.size).also { for (cell in request.log) it[cell] = true }
+        val now = graph.renderGems(pattern, cellPx) { placed[it] }
+        val photo = request.source?.invoke()?.let(::decodeImage)?.let { decoded ->
+            if (decoded.width == now.width && decoded.height == now.height) {
+                decoded
+            } else {
+                ImageBitmap(now.width, now.height).also { Canvas(it).drawImageRect(decoded, dstSize = IntSize(now.width, now.height), paint = Paint()) }
+            }
+        }
+        return (photo ?: graph.renderGems(pattern, cellPx) { false }) to now
+    }
 }
 
 /**

@@ -18,7 +18,11 @@ object GoldenAssets {
     /** Figtree: hhea 950 / -250, head yMax 912, yMin -220 (per 1000). */
     val FIGTREE = LineMetrics.perEm(ascent = 0.95f, descent = 0.25f, lineGap = 0f, yMax = 0.912f, yMin = -0.22f)
 
-    /** [font] makes a platform font from a composeResources font file at a weight and `wght`. */
+    /**
+     * [font] makes a platform font from a composeResources font file at a weight and `wght`. The Play badge is a blank
+     * one, so the card keeps Android's layout with room for it (the goldens are Android's; the checks mask the badge),
+     * where no badge at all would re-center it as on iOS (CEO D13).
+     */
     fun english(font: (file: String, weight: FontWeight, wght: Int) -> Font, numbers: FontFamily, icon: ImageBitmap?): ArtAssets {
         fun face(file: String, weight: FontWeight, wght: Int, metrics: (Float) -> LineMetrics) =
             Face(FontFamily(font(file, weight, wght)), weight, metrics)
@@ -34,7 +38,7 @@ object GoldenAssets {
             override val faces = faces
             override val words = ENGLISH
             override val appIcon = icon
-            override val playBadge: ImageBitmap? = null
+            override val playBadge: ImageBitmap? = ImageBitmap(1, 1)
         }
     }
 

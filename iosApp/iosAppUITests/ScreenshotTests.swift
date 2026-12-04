@@ -76,6 +76,50 @@ final class ScreenshotTests: XCTestCase {
         shoot("8-preview")
     }
 
+    /// Share progress (T65, design D4/D5): one gem on the starter offers it; the shared sheet shows while the encode
+    /// runs, then the system share sheet opens with the video, and closing it is back on the canvas with no message.
+    func testShareFlow() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-reset", "-AppleLanguages", "(en)"]
+        app.launch()
+
+        let starter = app.descendants(matching: .any)["tile-bundled-starter"]
+        XCTAssertTrue(starter.waitForExistence(timeout: 30), "the gallery didn't show the starter")
+        starter.tap()
+        let canvas = app.descendants(matching: .any)["play-canvas"]
+        XCTAssertTrue(canvas.waitForExistence(timeout: 20), "the starter didn't open")
+        settle()
+
+        // Taps across the canvas until one lands on the selected color (a wrong color changes nothing).
+        let share = app.descendants(matching: .any)["share-progress"]
+        outer: for row in 1..<12 {
+            for column in 1..<12 {
+                canvas.coordinate(withNormalizedOffset: CGVector(dx: Double(column) / 12, dy: Double(row) / 12)).tap()
+                if share.exists { break outer }
+            }
+        }
+        XCTAssertTrue(share.waitForExistence(timeout: 5), "no gem placed, so no Share progress")
+        share.tap()
+        let making = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Making your video")).firstMatch
+        XCTAssertTrue(making.waitForExistence(timeout: 5), "no Making your video sheet")
+        shoot("9-share-making")
+
+        // The system sheet, with the video as a file to save or send.
+        let sheet = app.otherElements["ActivityListView"]
+        XCTAssertTrue(sheet.waitForExistence(timeout: 60), "the share sheet didn't open")
+        settle()
+        XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", ".wm.")).firstMatch.exists,
+                       "the sheet's header shows the cache file's name, not the picture's")
+        shoot("10-share-sheet")
+
+        let close = app.buttons["Close"].firstMatch
+        if close.exists { close.tap() } else { app.swipeDown() }
+        XCTAssertTrue(canvas.waitForExistence(timeout: 10), "closing the share sheet left the canvas")
+        settle()
+        XCTAssertFalse(making.exists, "the progress sheet stayed after sharing")
+        shoot("11-share-back")
+    }
+
     /// Past the 300 ms push and any fade-in.
     private func settle() {
         RunLoop.current.run(until: Date().addingTimeInterval(1.0))

@@ -76,7 +76,7 @@ class FrameArt(
     private val style = FrameStyle(assets, measurer, width)
     private val pattern = request.pattern
     private val share: ShareLayout? =
-        if (request.frame == ShareFrame.PLAYER) ShareLayout.of(width, height, pattern.width, pattern.height, request.watermark) else null
+        if (request.frame == ShareFrame.PLAYER) ShareLayout.of(width, height, pattern.width, pattern.height, request.watermark, badge = assets.playBadge != null) else null
     private val clip: ClipLayout? =
         if (request.frame == ShareFrame.CLIP || request.frame == ShareFrame.FEED) style.clipLayout(height, pattern, request.title) else null
     private val feed = request.frame == ShareFrame.FEED
@@ -278,7 +278,7 @@ class FrameArt(
             release(after)
             if (player) {
                 style.drawText(canvas, request.title, top, height, watermark = false, request.progressLine)
-                if (request.watermark) ShareLayout.of(width, height, pattern.width, pattern.height, branded = true).row?.let { style.drawRow(canvas, it) }
+                if (request.watermark) ShareLayout.of(width, height, pattern.width, pattern.height, branded = true, badge = assets.playBadge != null).row?.let { style.drawRow(canvas, it) }
             } else {
                 style.drawText(canvas, request.title, top, height, request.watermark, request.progressLine)
             }

@@ -476,6 +476,8 @@
     <string name="play_time_minutes">%1$d min</string>
     <string name="play_time_hours">%1$d h %2$d min</string>
     <string name="completion_killed">The video stopped when the app closed. Tap Share to try again.</string>
+    <!-- iOS (design D4): the encode stopped while the app was in the background. -->
+    <string name="completion_stopped_background">The video stopped while Gemmory was in the background. Tap Share to try again.</string>
     <string name="completion_play_again">Play again</string>
     <string name="completion_picture">Finished picture</string>
     <!-- "Where did you find Gemmory?" (T56, #157): one row under Done at a first-run install's first finish, answered in a sheet. Answers: about 24 characters or fewer (the video one about 36; TikTok, Reels and YouTube stay Latin). -->
@@ -511,6 +513,12 @@
     <!-- Share sheet (#12, T53) -->
     <string name="share_making">Making your video</string>
     <string name="share_making_line">A few seconds of sparkle. Keep the app open.</string>
+    <!-- iOS (design D4): the sheet's line on iOS 18-25, where the video stops in the background; and the sheet when the video finished while the app was away (iOS 26). -->
+    <string name="share_keep_open">Keep Gemmory open until it\'s done.</string>
+    <string name="share_ready">Your video is ready</string>
+    <string name="share_video">Share video</string>
+    <!-- iOS Info.plist NSPhotoLibraryAddUsageDescription (design D5): the add-only Photos permission, shown when the player picks Save Video. -->
+    <string name="photos_add_usage">Save your Gemmory videos and pictures to Photos.</string>
     <string name="share_picture_title">Here\'s a picture instead</string>
     <string name="share_picture_progress">Video isn\'t supported on this phone, so here\'s a picture of your progress instead.</string>
     <string name="share_picture_before_after">Video isn\'t supported on this phone, so here\'s a before/after picture instead.</string>
