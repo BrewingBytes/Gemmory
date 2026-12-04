@@ -492,6 +492,7 @@
     <string name="photo_gem_preview">Преглед с камъчета</string>
     <string name="photo_gem_preview_updating">Прегледът с камъчета се обновява</string>
     <string name="photo_setting_gems">Нареждаме камъчетата…</string>
+    <string name="photo_getting">Взимаме снимката ти…</string>
     <string name="photo_convert_failed">Това платно не може да се направи. Опитай Средна или друга снимка.</string>
     <string name="photo_choose_another">Избери друга снимка</string>
     <string name="photo_save_failed">Платното не може да се запази на телефона. Опитай отново.</string>

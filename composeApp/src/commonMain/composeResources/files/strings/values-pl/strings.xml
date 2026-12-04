@@ -574,6 +574,7 @@
     <string name="photo_gem_preview">Podgląd z kryształków</string>
     <string name="photo_gem_preview_updating">Odświeżanie podglądu z kryształków</string>
     <string name="photo_setting_gems">Układamy kryształki…</string>
+    <string name="photo_getting">Pobieramy zdjęcie…</string>
     <string name="photo_convert_failed">Nie udało się stworzyć tego płótna. Wybierz Średni albo inne zdjęcie.</string>
     <string name="photo_choose_another">Wybierz inne zdjęcie</string>
     <string name="photo_save_failed">Nie udało się zapisać płótna na telefonie. Spróbuj ponownie.</string>

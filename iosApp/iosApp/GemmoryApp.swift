@@ -28,7 +28,8 @@ struct ComposeView: UIViewControllerRepresentable {
             return MainViewControllerKt.MainViewController(
                 probe: SignpostProbe(), autoBench: args.contains("-bench"), reset: args.contains("-reset"))
         }
-        return GemmoryViewControllerKt.GemmoryViewController(cipher: KeychainPhotoCipher(), reset: args.contains("-reset"))
+        return GemmoryViewControllerKt.GemmoryViewController(
+            cipher: KeychainPhotoCipher(), reset: args.contains("-reset"), photoFixture: args.contains("-photo-fixture"))
     }
 
     func updateUIViewController(_ uiViewController: UIViewController, context: Context) {}

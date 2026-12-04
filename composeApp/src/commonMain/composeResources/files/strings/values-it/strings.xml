@@ -533,6 +533,7 @@
     <string name="photo_gem_preview">Anteprima in gemme</string>
     <string name="photo_gem_preview_updating">Aggiornamento dell’anteprima in gemme</string>
     <string name="photo_setting_gems">Posiziono le gemme…</string>
+    <string name="photo_getting">Recupero la tua foto…</string>
     <string name="photo_convert_failed">Impossibile creare questa tela. Prova Medio o un’altra foto.</string>
     <string name="photo_choose_another">Scegli un’altra foto</string>
     <string name="photo_save_failed">Impossibile salvare questa tela sul telefono. Riprova.</string>

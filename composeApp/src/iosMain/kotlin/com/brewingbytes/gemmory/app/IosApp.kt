@@ -32,6 +32,8 @@ import com.brewingbytes.gemmory.nav.BackStack
 import com.brewingbytes.gemmory.nav.EdgeSwipe
 import com.brewingbytes.gemmory.nav.Route
 import com.brewingbytes.gemmory.photo.CropScreen
+import com.brewingbytes.gemmory.photo.GettingPhotoScreen
+import com.brewingbytes.gemmory.photo.PhotoPicking
 import com.brewingbytes.gemmory.photo.PhotoFlowViewModel
 import com.brewingbytes.gemmory.photo.PhotoNav
 import com.brewingbytes.gemmory.photo.PreviewScreen
@@ -51,11 +53,11 @@ import platform.Foundation.NSBundle
  * and the 300 ms push (design system → iOS → Back). Routes of later stages (Paywall, streak) go back to the gallery.
  */
 @Composable
-fun IosApp(services: IosServices, graph: AppGraph) {
+fun IosApp(services: IosServices, graph: AppGraph, picker: PhotoPicking) {
     CompositionLocalProvider(LocalAppGraph provides graph, LocalShellUi provides IosShellUi) {
         GemmoryTheme(graph.words) {
             val stack = rememberSaveable(saver = BackStack.saver) { BackStack() }
-            Routes(stack, services)
+            Routes(stack, services, picker)
         }
     }
 }
@@ -64,7 +66,7 @@ fun IosApp(services: IosServices, graph: AppGraph) {
 private data class Shown(val route: Route, val depth: Int)
 
 @Composable
-private fun Routes(stack: BackStack, services: IosServices) {
+private fun Routes(stack: BackStack, services: IosServices, picker: PhotoPicking) {
     val photoFlow = graphViewModel { PhotoFlowViewModel(this, it) }
     val gallery = graphViewModel { GalleryViewModel(this, it) }
     val completion = graphViewModel { CompletionViewModel(this, it) }
@@ -123,15 +125,29 @@ private fun Routes(stack: BackStack, services: IosServices) {
     ) { shown ->
         when (val route = shown.route) {
             Route.Gallery -> {
-                LaunchedEffect(Unit) { if (!flow.decoding) photoFlow.clearDraft() }
+                // Outside the swap below: the gallery coming back as Crop opens must not clear the new draft.
+                LaunchedEffect(Unit) { if (!flow.gettingPhoto) photoFlow.clearDraft() }
+                // Design D6: from the picker closing until Crop, in place of the gallery (so VoiceOver and taps
+                // can't reach the gallery under it).
+                if (flow.gettingPhoto) {
+                    GettingPhotoScreen(
+                        onCancel = {
+                            picker.cancel()
+                            photoFlow.cancelPhoto()
+                        },
+                    )
+                    return@AnimatedContent
+                }
                 GalleryScreen(
                     vm = gallery,
                     decodeFailed = flow.decodeFailed,
                     allowance = allowance,
                     unlocked = unlocked,
                     entitlements = entitlements,
-                    // PHPicker comes in the next Stage 2 PR (design D6).
-                    onNewFromPhoto = {},
+                    onNewFromPhoto = {
+                        photoFlow.onDecodeMessageShown()
+                        picker.pick(photoFlow::onPhotoFetching, photoFlow::onPhotoPicked, photoFlow::onPhotoUnavailable)
+                    },
                     onOpen = { tile, entry -> scope.launch { stack.openTile(tile.ref, entry, services.store::isFinished) } },
                     // Nothing is locked while there are no ads (AdsOffAccess).
                     onLocked = { tile -> scope.launch { stack.openTile(tile.ref, isFinished = services.store::isFinished) } },

@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.rememberScrollState
@@ -57,6 +58,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
@@ -80,6 +83,7 @@ import com.brewingbytes.gemmory.ui.AppTopBar
 import com.brewingbytes.gemmory.ui.Chip
 import com.brewingbytes.gemmory.ui.GemColors
 import com.brewingbytes.gemmory.ui.GemIcons
+import com.brewingbytes.gemmory.ui.GemTextButton
 import com.brewingbytes.gemmory.ui.GemType
 import com.brewingbytes.gemmory.ui.LocalFelt
 import com.brewingbytes.gemmory.ui.PrimaryButton
@@ -117,6 +121,37 @@ fun CropScreen(state: PhotoFlowState, onRatio: (AspectRatio) -> Unit, onView: (C
             enabled = source != null,
             modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
         )
+    }
+}
+
+/**
+ * "Getting your photo…" (iOS, design D6): from PHPicker closing until Crop, while the picker's copy arrives (a photo
+ * still in iCloud can take a while) and decodes. The line over a 2 dp indeterminate bar, and "Cancel" back to the
+ * gallery. Read out once when it appears.
+ */
+@Composable
+fun GettingPhotoScreen(onCancel: () -> Unit) {
+    Column(
+        Modifier
+            .fillMaxSize()
+            .feltGround(LocalFelt.current.ground)
+            .windowInsetsPadding(WindowInsets.safeDrawing)
+            .padding(horizontal = 32.dp)
+            .testTag("getting-photo"),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            LocalWords.current.text("photo_getting"),
+            style = GemType.body,
+            color = GemColors.Bone,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        )
+        Spacer(Modifier.height(12.dp))
+        ThinProgress(Modifier.widthIn(max = 240.dp))
+        Spacer(Modifier.height(16.dp))
+        GemTextButton(LocalWords.current.text("action_cancel"), onClick = onCancel, modifier = Modifier.testTag("getting-photo-cancel"))
     }
 }
 

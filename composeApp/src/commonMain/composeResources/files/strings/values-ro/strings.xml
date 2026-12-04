@@ -533,6 +533,7 @@
     <string name="photo_gem_preview">Previzualizare din pietre</string>
     <string name="photo_gem_preview_updating">Se actualizează previzualizarea</string>
     <string name="photo_setting_gems">Așezăm pietrele…</string>
+    <string name="photo_getting">Preluăm poza…</string>
     <string name="photo_convert_failed">Pânza nu s-a putut face. Încearcă Mediu sau altă poză.</string>
     <string name="photo_choose_another">Alege altă poză</string>
     <string name="photo_save_failed">Pânza nu s-a putut salva pe telefon. Încearcă din nou.</string>

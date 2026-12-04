@@ -533,6 +533,7 @@
     <string name="photo_gem_preview">Vista previa en gemas</string>
     <string name="photo_gem_preview_updating">Actualizando la vista previa en gemas</string>
     <string name="photo_setting_gems">Colocando las gemas…</string>
+    <string name="photo_getting">Obteniendo tu foto…</string>
     <string name="photo_convert_failed">No se pudo crear este lienzo. Prueba Mediano u otra foto.</string>
     <string name="photo_choose_another">Elegir otra foto</string>
     <string name="photo_save_failed">No se pudo guardar este lienzo en el teléfono. Inténtalo de nuevo.</string>

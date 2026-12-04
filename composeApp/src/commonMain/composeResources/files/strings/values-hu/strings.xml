@@ -492,6 +492,7 @@
     <string name="photo_gem_preview">Kő-előnézet</string>
     <string name="photo_gem_preview_updating">Kő-előnézet frissítése</string>
     <string name="photo_setting_gems">Kövek lerakása…</string>
+    <string name="photo_getting">Fotó betöltése…</string>
     <string name="photo_convert_failed">Nem sikerült elkészíteni ezt a vásznat. Próbáld Közepes méretben vagy egy másik fotóval.</string>
     <string name="photo_choose_another">Másik fotó választása</string>
     <string name="photo_save_failed">Nem sikerült menteni ezt a vásznat a telefonra. Próbáld újra.</string>

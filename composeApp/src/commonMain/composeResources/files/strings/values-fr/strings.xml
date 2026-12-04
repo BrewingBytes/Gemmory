@@ -534,6 +534,7 @@
     <string name="photo_gem_preview">Aperçu en gemmes</string>
     <string name="photo_gem_preview_updating">Mise à jour de l’aperçu en gemmes</string>
     <string name="photo_setting_gems">Pose des gemmes…</string>
+    <string name="photo_getting">Récupération de ta photo…</string>
     <string name="photo_convert_failed">Impossible de créer cette toile. Essaie Moyen ou une autre photo.</string>
     <string name="photo_choose_another">Choisir une autre photo</string>
     <string name="photo_save_failed">Impossible d’enregistrer cette toile sur le téléphone. Réessaie.</string>
