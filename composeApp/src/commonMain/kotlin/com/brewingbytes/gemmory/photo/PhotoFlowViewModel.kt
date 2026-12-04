@@ -28,6 +28,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -58,6 +59,8 @@ sealed interface PhotoNav {
 }
 
 data class PhotoFlowState(
+    /** iOS only (design D6): the picker has closed and its copy of the photo is on the way (iCloud can take a while). */
+    val fetching: Boolean = false,
     val decoding: Boolean = false,
     /** "This photo couldn't be opened. Try another one." on the gallery (design D4). */
     val decodeFailed: Boolean = false,
@@ -81,6 +84,9 @@ data class PhotoFlowState(
     val nav: PhotoNav? = null,
 ) {
     val rules: SizeRules get() = PhotoFlowRules.sizeRules(faceCheck)
+
+    /** "Getting your photo…" with Cancel (iOS, design D6): from the picker closing until Crop opens. */
+    val gettingPhoto: Boolean get() = fetching || decoding
 
     fun conversion(size: CanvasSize, choice: ColorChoice): Conversion? =
         if (choice == ColorChoice.STANDARD) conversions[size] else others[size to choice]
@@ -106,9 +112,30 @@ class PhotoFlowViewModel(private val graph: AppGraph, private val handle: SavedS
     private val _state = MutableStateFlow(PhotoFlowState())
     val state: StateFlow<PhotoFlowState> = _state.asStateFlow()
     private var work: List<Job> = emptyList()
+    private var pick: Job? = null
 
     /** False once the flow's draft is gone; a photo-flow screen with no draft goes back to the gallery. */
-    val hasDraft: Boolean get() = handle.contains(KEY_DRAFT) || _state.value.decoding
+    val hasDraft: Boolean get() = handle.contains(KEY_DRAFT) || _state.value.gettingPhoto
+
+    /** iOS (design D6): the picker closed on a photo whose file is still being copied. */
+    fun onPhotoFetching() {
+        clearDraft()
+        _state.value = PhotoFlowState(fetching = true)
+    }
+
+    /** iOS: the picker's copy failed (offline, iCloud): the decode-fail line, as a photo that can't be opened (D6). */
+    fun onPhotoUnavailable() {
+        pick?.cancel()
+        _state.value = PhotoFlowState(decodeFailed = true)
+    }
+
+    /** "Cancel" on "Getting your photo…" (iOS, design D6): back to the gallery with no message and no draft. */
+    fun cancelPhoto() {
+        pick?.cancel()
+        pick = null
+        clearDraft()
+        _state.value = PhotoFlowState()
+    }
 
     init {
         restoreDraft()
@@ -118,10 +145,11 @@ class PhotoFlowViewModel(private val graph: AppGraph, private val handle: SavedS
     fun onPhotoPicked(uri: String) {
         clearDraft()
         _state.value = PhotoFlowState(decoding = true)
-        viewModelScope.launch {
+        pick = viewModelScope.launch {
             val id = "photo-${Clock.System.now().toEpochMilliseconds()}"
             val bitmap = withContext(Dispatchers.IO) {
-                runCatching { graph.photos.decode(uri, MAX_SOURCE_PX) }.getOrNull()?.also { saveDraft(id, it) }
+                // A Cancel during the decode (iOS) keeps no draft of it.
+                runCatching { graph.photos.decode(uri, MAX_SOURCE_PX) }.getOrNull()?.also { ensureActive(); saveDraft(id, it) }
             }
             if (bitmap == null) {
                 _state.value = PhotoFlowState(decodeFailed = true)

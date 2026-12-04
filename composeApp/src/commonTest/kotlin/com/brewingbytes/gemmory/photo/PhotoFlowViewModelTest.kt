@@ -16,6 +16,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -77,6 +78,42 @@ class PhotoFlowViewModelTest {
         vm.clearDraft()
 
         assertFalse(services.cache.exists("photo-draft"))
+    }
+
+    @Test
+    fun gettingAPhotoThenCancelGoesBackWithNothingKept() = runTest(main) {
+        val vm = PhotoFlowViewModel(AppGraph(FakeServices()), SavedStateHandle())
+        vm.onPhotoFetching()
+
+        assertTrue(vm.state.value.gettingPhoto, "\"Getting your photo…\" while the picker's copy arrives (design D6)")
+        assertTrue(vm.hasDraft, "the photo flow isn't dropped meanwhile")
+        vm.cancelPhoto()
+
+        assertEquals(PhotoFlowState(), vm.state.value, "back to the gallery with no message")
+        assertFalse(vm.hasDraft)
+    }
+
+    @Test
+    fun aCancelDuringTheDecodeShowsNoFailureLine() = runTest(main) {
+        val vm = PhotoFlowViewModel(AppGraph(FakeServices()), SavedStateHandle())
+        vm.onPhotoFetching()
+        vm.onPhotoPicked("file:///tmp/pick-1.jpg")
+        assertTrue(vm.state.value.gettingPhoto)
+        vm.cancelPhoto()
+        advanceUntilIdle()
+
+        assertEquals(PhotoFlowState(), vm.state.value, "the cancelled decode's result is dropped")
+    }
+
+    @Test
+    fun aCopyThatFailsSaysTheUsualDecodeLine() = runTest(main) {
+        val vm = PhotoFlowViewModel(AppGraph(FakeServices()), SavedStateHandle())
+        vm.onPhotoFetching()
+        vm.onPhotoUnavailable()
+
+        assertTrue(vm.state.value.decodeFailed, "offline or iCloud: the existing decode-fail copy (design D6)")
+        assertFalse(vm.state.value.gettingPhoto)
+        assertFalse(vm.hasDraft)
     }
 
     @Test

@@ -566,6 +566,8 @@
     <string name="photo_gem_preview">Gem preview</string>
     <string name="photo_gem_preview_updating">Updating gem preview</string>
     <string name="photo_setting_gems">Setting the gems…</string>
+    <!-- iOS only (design D6): between PHPicker closing and Crop, while the photo is copied (iCloud can take a while). -->
+    <string name="photo_getting">Getting your photo…</string>
     <string name="photo_convert_failed">Couldn\'t make this canvas. Try Medium or another photo.</string>
     <string name="photo_choose_another">Choose another photo</string>
     <string name="photo_save_failed">Couldn\'t save this canvas on the phone. Try again.</string>

@@ -492,6 +492,7 @@
     <string name="photo_gem_preview">Steinchen-Vorschau</string>
     <string name="photo_gem_preview_updating">Steinchen-Vorschau wird aktualisiert</string>
     <string name="photo_setting_gems">Steinchen werden gesetzt…</string>
+    <string name="photo_getting">Foto wird geladen…</string>
     <string name="photo_convert_failed">Diese Leinwand ließ sich nicht erstellen. Versuch Mittel oder ein anderes Foto.</string>
     <string name="photo_choose_another">Anderes Foto wählen</string>
     <string name="photo_save_failed">Diese Leinwand ließ sich nicht speichern. Versuch es noch mal.</string>

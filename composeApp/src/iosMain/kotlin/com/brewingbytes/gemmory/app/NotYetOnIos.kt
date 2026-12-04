@@ -1,17 +1,12 @@
 package com.brewingbytes.gemmory.app
 
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.unit.IntRect
 import com.brewingbytes.gemmory.bundled.FirstGem
 import com.brewingbytes.gemmory.bundled.TodaysPicks
 import com.brewingbytes.gemmory.collections.CollectionBook
 import com.brewingbytes.gemmory.collections.Settled
 import com.brewingbytes.gemmory.completion.CompletionHooks
 import com.brewingbytes.gemmory.completion.TimelapseShares
-import com.brewingbytes.gemmory.converter.FaceCheck
 import com.brewingbytes.gemmory.converter.Pattern
-import com.brewingbytes.gemmory.photo.FaceFinder
-import com.brewingbytes.gemmory.photo.PhotoDecoder
 import com.brewingbytes.gemmory.play.CanvasSummary
 import com.brewingbytes.gemmory.play.PlayHooks
 import com.brewingbytes.gemmory.policy.Cover
@@ -95,25 +90,6 @@ internal object NoProgress : PlayerProgress {
     override val nudgeOn: Boolean = false
 
     override fun quickOpenable(started: List<ReminderCanvas>): List<String> = emptyList()
-}
-
-/**
- * The photo flow's image work until the iOS decoder (`CGImageSource`, Stage 2 PR 2): "New from photo" isn't offered
- * yet, so nothing calls it.
- */
-internal object NoPhotos : PhotoDecoder {
-    override fun decode(uri: String, maxEdgePx: Int): ImageBitmap? = null
-
-    override fun crop(image: ImageBitmap, rect: IntRect): ImageBitmap = error("no photo decoder on iOS yet")
-
-    override fun jpeg(image: ImageBitmap, quality: Int): ByteArray = error("no photo decoder on iOS yet")
-}
-
-/** Vision faces come with the decoder (Stage 2 PR 2). */
-internal object NoFaces : FaceFinder {
-    override fun warmUp() = Unit
-
-    override suspend fun check(photo: ImageBitmap): FaceCheck = FaceCheck.NO_FACE
 }
 
 /** No share landing (Stage 5), first-run funnel (T56, with consent in a later Stage 2 PR) or streak day (Stage 4). */

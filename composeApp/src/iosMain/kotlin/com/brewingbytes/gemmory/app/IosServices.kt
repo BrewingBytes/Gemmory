@@ -9,6 +9,8 @@ import com.brewingbytes.gemmory.completion.TimelapseShares
 import com.brewingbytes.gemmory.compose.res.Res
 import com.brewingbytes.gemmory.copy.Words
 import com.brewingbytes.gemmory.photo.FaceFinder
+import com.brewingbytes.gemmory.photo.IosPhotoDecoder
+import com.brewingbytes.gemmory.photo.VisionFaceFinder
 import com.brewingbytes.gemmory.photo.PhotoDecoder
 import com.brewingbytes.gemmory.play.CanvasStore
 import com.brewingbytes.gemmory.play.PlayHooks
@@ -138,9 +140,11 @@ class IosServices(cipher: PhotoCipher) : PlatformServices {
 
     override val progress: PlayerProgress = NoProgress
 
-    override val photos: PhotoDecoder = NoPhotos
+    /** `CGImageSource`, upright and at most the asked long edge; the picker's `tmp/` copy is deleted once decoded. */
+    override val photos: PhotoDecoder = IosPhotoDecoder()
 
-    override val faces: FaceFinder = NoFaces
+    /** Vision on the phone, 1 s budget, failure = no face (design D4). */
+    override val faces: FaceFinder = VisionFaceFinder { reporter }
 
     override val play: PlayHooks = NoPlayHooks
 

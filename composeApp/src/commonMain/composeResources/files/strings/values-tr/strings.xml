@@ -492,6 +492,7 @@
     <string name="photo_gem_preview">Taş önizlemesi</string>
     <string name="photo_gem_preview_updating">Taş önizlemesi güncelleniyor</string>
     <string name="photo_setting_gems">Taşlar yerleştiriliyor…</string>
+    <string name="photo_getting">Fotoğrafın alınıyor…</string>
     <string name="photo_convert_failed">Bu tuval oluşturulamadı. Orta boyutu ya da başka bir fotoğrafı dene.</string>
     <string name="photo_choose_another">Başka bir fotoğraf seç</string>
     <string name="photo_save_failed">Bu tuval telefona kaydedilemedi. Tekrar dene.</string>

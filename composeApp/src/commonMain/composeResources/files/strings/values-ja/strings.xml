@@ -451,6 +451,7 @@
     <string name="photo_gem_preview">ビーズのプレビュー</string>
     <string name="photo_gem_preview_updating">ビーズのプレビューを更新中</string>
     <string name="photo_setting_gems">ビーズを並べています…</string>
+    <string name="photo_getting">写真を取得しています…</string>
     <string name="photo_convert_failed">このキャンバスを作れませんでした。ミディアムか別の写真をお試しください。</string>
     <string name="photo_choose_another">別の写真を選ぶ</string>
     <string name="photo_save_failed">このキャンバスをスマホに保存できませんでした。もう一度お試しください。</string>

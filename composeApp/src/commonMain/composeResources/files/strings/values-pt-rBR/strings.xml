@@ -534,6 +534,7 @@
     <string name="photo_gem_preview">Prévia em gemas</string>
     <string name="photo_gem_preview_updating">Atualizando a prévia em gemas</string>
     <string name="photo_setting_gems">Colocando as gemas…</string>
+    <string name="photo_getting">Buscando sua foto…</string>
     <string name="photo_convert_failed">Não foi possível criar esta tela. Tente Médio ou outra foto.</string>
     <string name="photo_choose_another">Escolher outra foto</string>
     <string name="photo_save_failed">Não foi possível salvar esta tela no celular. Tente de novo.</string>
