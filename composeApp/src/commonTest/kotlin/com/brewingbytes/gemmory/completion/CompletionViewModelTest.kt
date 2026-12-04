@@ -98,6 +98,26 @@ class CompletionViewModelTest {
     }
 
     @Test
+    fun anEncodeStoppedInTheBackgroundIsToldOnTheReturnToTheFront() = runTest(main) {
+        val services = FakeServices(this)
+        val vm = CompletionViewModel(AppGraph(services), SavedStateHandle(), main)
+        vm.load(starter)
+        advanceUntilIdle()
+        assertFalse(vm.killedNotice)
+
+        // OV-1a: the process lived on (iOS), so only the screen's ON_START looks again.
+        services.killed += starter
+        vm.recheckKilledNotice(starter)
+        advanceUntilIdle()
+        assertTrue(vm.killedNotice)
+
+        vm.share(starter)
+        vm.recheckKilledNotice(starter)
+        advanceUntilIdle()
+        assertFalse(vm.killedNotice, "told once: Share hides it and the next return finds nothing")
+    }
+
+    @Test
     fun shareEncodesTheLogWithTheWatermarkDecidedAtTheTap() = runTest(main) {
         val services = FakeServices(this)
         val vm = CompletionViewModel(AppGraph(services), SavedStateHandle(), main)

@@ -124,6 +124,7 @@ import com.brewingbytes.gemmory.telemetry.NonFatalReporter
 import com.brewingbytes.gemmory.telemetry.PLAYED_FILE
 import com.brewingbytes.gemmory.telemetry.PlayerTier
 import com.brewingbytes.gemmory.telemetry.PrefsDayStore
+import com.brewingbytes.gemmory.timelapse.AndroidEncodes
 import com.brewingbytes.gemmory.timelapse.EncodeManager
 import com.brewingbytes.gemmory.timelapse.EncodeRequest
 import com.brewingbytes.gemmory.timelapse.EncodeState
@@ -370,7 +371,7 @@ class GemmoryApp : Application() {
         private set
 
     /** App-scoped, so an encode keeps going while the process lives, whatever screen is showing (design D8). */
-    lateinit var encodes: EncodeManager
+    lateinit var encodes: AndroidEncodes
         private set
 
     /** Play Billing: entitlements, prices, purchases and restore (#8). */

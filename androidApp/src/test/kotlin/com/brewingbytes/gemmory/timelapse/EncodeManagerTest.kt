@@ -138,21 +138,21 @@ class EncodeManagerTest {
     private fun request(r: CanvasRef = ref, logSize: Int = 12, watermark: Boolean = true) =
         EncodeRequest(r, pattern, IntArray(logSize) { it }, "The Starry Night", source = null, watermark = watermark)
 
-    private fun EncodeManager.await(r: CanvasRef = ref, until: (EncodeState) -> Boolean): EncodeState =
+    private fun AndroidEncodes.await(r: CanvasRef = ref, until: (EncodeState) -> Boolean): EncodeState =
         runBlocking { withTimeout(10_000) { state(r).first(until) } }
 
     /**
      * Shares and waits for the result and for the job to end: a share while the last job is still finishing is
      * single-flight and ignored, so a test's next share must come after it.
      */
-    private fun EncodeManager.shareAndWait(request: EncodeRequest): EncodeState {
+    private fun AndroidEncodes.shareAndWait(request: EncodeRequest): EncodeState {
         share(request)
         val result = await(request.ref) { it !is EncodeState.Idle && it !is EncodeState.Running }
         awaitStopped(request.ref)
         return result
     }
 
-    private fun EncodeManager.awaitStopped(r: CanvasRef = ref) =
+    private fun AndroidEncodes.awaitStopped(r: CanvasRef = ref) =
         runBlocking { withTimeout(10_000) { while (isRunning(r)) kotlinx.coroutines.delay(5) } }
 
     private val dir get() = File(tmp.root, EncodeManager.DIR)
@@ -168,7 +168,7 @@ class EncodeManagerTest {
         assertEquals("starter.12.wm.v2.en.mp4", video.file.name)
         assertEquals("mp4 1080x1920@30", video.file.readText())
         assertEquals(listOf("starter.12.wm.v2.en.mp4"), files(), "no partial left")
-        assertFalse(m.markerOf(ref).exists(), "marker removed on success")
+        assertFalse(m.markerFile(ref).exists(), "marker removed on success")
         assertTrue(reports.isEmpty())
     }
 
@@ -246,7 +246,7 @@ class EncodeManagerTest {
         assertTrue(atGate!!.await(5, TimeUnit.SECONDS))
         val running = assertIs<EncodeState.Running>(m.await { it is EncodeState.Running && it.done >= 99 })
         assertEquals(22, running.percent)
-        assertTrue(m.markerOf(ref).exists(), "pending marker written while encoding")
+        assertTrue(m.markerFile(ref).exists(), "pending marker written while encoding")
         gate!!.countDown()
     }
 
@@ -262,7 +262,7 @@ class EncodeManagerTest {
         assertEquals(EncodeState.Idle, m.state(ref).value)
         m.awaitStopped()
         assertEquals(emptyList(), files())
-        assertFalse(m.markerOf(ref).exists())
+        assertFalse(m.markerFile(ref).exists())
         assertEquals(EncodeState.Idle, m.state(ref).value, "a late frame doesn't bring the sheet back")
         assertTrue(reports.isEmpty())
     }
@@ -303,7 +303,7 @@ class EncodeManagerTest {
         runBlocking { m.cancelAndClear(ref) }
         assertFalse(m.isRunning(ref))
         assertEquals(emptyList(), files())
-        assertFalse(m.markerOf(ref).exists())
+        assertFalse(m.markerFile(ref).exists())
         assertEquals(EncodeState.Idle, m.state(ref).value)
     }
 
@@ -416,7 +416,7 @@ class EncodeManagerTest {
         val picture = assertIs<EncodeState.Picture>(m.shareAndWait(request()))
         assertEquals("starter.12.wm.v2.en.png", picture.file.name)
         assertEquals(listOf("starter.12.wm.v2.en.png"), files())
-        assertFalse(m.markerOf(ref).exists())
+        assertFalse(m.markerFile(ref).exists())
     }
 
     @Test
@@ -437,7 +437,7 @@ class EncodeManagerTest {
         val m = manager()
         assertEquals(EncodeState.Failed, m.shareAndWait(request()))
         assertEquals(emptyList(), files())
-        assertFalse(m.markerOf(ref).exists())
+        assertFalse(m.markerFile(ref).exists())
     }
 
     @Test
@@ -461,7 +461,7 @@ class EncodeManagerTest {
         val m = manager()
         runBlocking { m.takeKilledNotice(photo) }
         assertEquals(listOf("photo-1.12.wm.v2.en.mp4"), files())
-        assertTrue(m.markerOf(ref).exists())
+        assertTrue(m.markerFile(ref).exists())
     }
 
     @Test
@@ -469,7 +469,7 @@ class EncodeManagerTest {
         File(tmp.root, "encode-starter.pending").createNewFile()
         val m = manager()
         assertTrue(runBlocking { m.takeKilledNotice(ref) })
-        assertFalse(m.markerOf(ref).exists())
+        assertFalse(m.markerFile(ref).exists())
         assertFalse(runBlocking { m.takeKilledNotice(ref) }, "once")
         assertFalse(runBlocking { m.takeKilledNotice(photo) }, "other canvases have no marker")
     }
@@ -481,7 +481,7 @@ class EncodeManagerTest {
         File(tmp.root, "encode-starter.pending").createNewFile()
         val m = manager()
         assertFalse(runBlocking { m.takeKilledNotice(ref) })
-        assertFalse(m.markerOf(ref).exists(), "the marker is deleted either way")
+        assertFalse(m.markerFile(ref).exists(), "the marker is deleted either way")
     }
 
     @Test
@@ -492,10 +492,10 @@ class EncodeManagerTest {
         m.share(request())
         assertTrue(atGate!!.await(5, TimeUnit.SECONDS))
         assertFalse(runBlocking { m.takeKilledNotice(ref) })
-        assertTrue(m.markerOf(ref).exists())
+        assertTrue(m.markerFile(ref).exists())
         gate!!.countDown()
         m.await { it is EncodeState.Video }
-        assertFalse(m.markerOf(ref).exists())
+        assertFalse(m.markerFile(ref).exists())
     }
 
     @Test
@@ -503,7 +503,7 @@ class EncodeManagerTest {
         File(tmp.root, "encode-starter.pending").createNewFile()
         val m = manager()
         runBlocking { m.cancelAndClear(ref) }
-        assertFalse(m.markerOf(ref).exists())
+        assertFalse(m.markerFile(ref).exists())
         assertFalse(runBlocking { m.takeKilledNotice(ref) })
     }
 
@@ -527,13 +527,13 @@ class EncodeManagerTest {
         val m = manager()
         m.share(request(logSize = 6))
         assertTrue(atGate!!.await(5, TimeUnit.SECONDS))
-        assertTrue(m.progressMarkerOf(ref).exists())
-        assertFalse(m.markerOf(ref).exists(), "a progress share has its own marker")
+        assertTrue(m.progressMarkerFile(ref).exists())
+        assertFalse(m.markerFile(ref).exists(), "a progress share has its own marker")
         m.onPlaced(ref)
         assertEquals(EncodeState.Idle, m.state(ref).value)
         m.awaitStopped()
         assertEquals(emptyList(), files())
-        assertFalse(m.progressMarkerOf(ref).exists())
+        assertFalse(m.progressMarkerFile(ref).exists())
     }
 
     @Test
@@ -549,7 +549,7 @@ class EncodeManagerTest {
         File(tmp.root, "encode-starter.progress.pending").createNewFile()
         val m = manager()
         assertFalse(runBlocking { m.takeKilledNotice(ref) }, "a progress share has no completion screen to tell")
-        assertFalse(m.progressMarkerOf(ref).exists(), "the startup sweep (awaited above) deletes it")
+        assertFalse(m.progressMarkerFile(ref).exists(), "the startup sweep (awaited above) deletes it")
     }
 
     @Test
@@ -571,7 +571,7 @@ class EncodeManagerTest {
         assertEquals(listOf("starter.12.feed.v1.en.mp4", "starter.12.wm.v2.en.mp4"), files(), "both kept, no partial left")
         assertEquals(1, backends.get())
         assertEquals(1, feedBackends.get())
-        assertFalse(m.markerOf(ref).exists())
+        assertFalse(m.markerFile(ref).exists())
         assertEquals(1, events.count { it.name == "timelapse_made" }, "one encode for the player, the feed cut included")
     }
 
@@ -644,7 +644,7 @@ class EncodeManagerTest {
         m.awaitStopped()
         assertEquals(EncodeState.Idle, m.state(ref).value)
         assertEquals(listOf("starter.12.wm.v2.en.mp4"), files(), "the finished video stays cached; the feed partial is gone")
-        assertFalse(m.markerOf(ref).exists())
+        assertFalse(m.markerFile(ref).exists())
     }
 
     @Test
