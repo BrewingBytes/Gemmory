@@ -235,11 +235,11 @@ tap ─► MainActivity (explicit, immutable intent: reason, id, day) ─► Gem
 - The counter is stored on the phone. Changing the device clock or reinstalling can reset it; that's an accepted risk for an MVP with no backend.
 
 **Ad rules (CEO review, R3-9 / R3-10):**
-- **Interstitial cap:**
-  - Shown only when the player leaves the completion screen. Never before or during share.
+- **Interstitial cap** (changed by [ad-moments.md](ad-moments.md), 2026-12-05; the lines marked *classic* are the rules a signed catalog's `"adRules": "classic"` restores):
+  - Shown when the player leaves the completion screen. Leaving an unfinished canvas with Back at half done or more, after placing a gem that visit, offers only the opt-in rewarded interstitial's intro, never a plain interstitial (ad-moments F2, R1). Never during play, never before or during share.
   - A progress share (#36) isn't a finished canvas: it never leads to an interstitial, and no ad shows before, during or after it.
-  - Never in the first session, and never before the player's 2nd finished canvas.
-  - At least 10 minutes between interstitials, at most 4 a day.
+  - May follow the first finish, in the first session too (*classic:* never in the first session, never before the 2nd finished canvas).
+  - At least 3 minutes between pop-up ads, no daily cap (*classic:* 10 minutes, at most 4 a day).
   - Never within 2 minutes of a rewarded ad.
   - VIP and remove-ads users never see one.
 - **Rewarded ad unavailable** (applies to extra photo canvases, locked bundled pictures and fills, #38):

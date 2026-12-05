@@ -3,7 +3,10 @@ package com.brewingbytes.gemmory.ads
 import android.app.Activity
 import android.os.SystemClock
 import android.util.Log
+import com.brewingbytes.gemmory.policy.AdBlock
 import com.brewingbytes.gemmory.policy.AdMoment
+import com.brewingbytes.gemmory.policy.AdRules
+import com.brewingbytes.gemmory.policy.CanvasLeave
 import com.brewingbytes.gemmory.policy.EarnSource
 import com.brewingbytes.gemmory.policy.InterstitialContext
 import com.brewingbytes.gemmory.policy.Spin
@@ -80,42 +83,128 @@ class Interstitials(
     /** The last pop-up ad that really played and closed, until the gallery takes it ([takeReminder]). */
     val adClosed: StateFlow<AdClosed?> = _adClosed.asStateFlow()
 
-    private fun context(sharing: Boolean, bonus: Boolean = false) =
-        InterstitialContext(AdMoment.LEAVE_FRESH_COMPLETION, monetization.entitlements.value, sharing, bonus)
+    /** The moment of the intro the shell is showing, for its events (ad-moments E11). */
+    private var introMoment = AdMoment.LEAVE_FRESH_COMPLETION
+
+    /** The rules the intro was allowed under: a rollback while it's up cancels its video (E9). */
+    private var introRules: AdRules? = null
+
+    private fun context(moment: AdMoment, sharing: Boolean, bonus: Boolean = false, leave: CanvasLeave? = null) =
+        InterstitialContext(moment, monetization.entitlements.value, sharing, bonus, leave)
 
     /** The lights-down completion is on screen: preload only if leaving it now could show an ad. No consent form here. */
     suspend fun onFreshCompletion() {
-        if (monetization.interstitialBlock(context(sharing = false)) != null) return
+        if (monetization.interstitialBlock(context(AdMoment.LEAVE_FRESH_COMPLETION, sharing = false)) != null) return
         gateway.start()
         gateway.preloadInterstitial()
         gateway.want(AdSlot.REWARDED_INTERSTITIAL)
         preparePrices()
     }
 
-    /** Back on the gallery from that completion screen. */
-    suspend fun onLeftFreshCompletion(activity: Activity, ref: CanvasRef): ReturnAd {
+    /**
+     * The gallery is on screen (ad-moments E6): under the new rules, for a player who still sees ads, the pop-up ads
+     * load here, so leaving the next canvas can show one at once and nothing downloads during play (#43). An ad held
+     * over 55 minutes is dropped and loaded again. Under the classic rules nothing changes: the completion preloads.
+     */
+    suspend fun onGallery() {
+        if (monetization.entitlements.value.adsRemoved || monetization.adRules() != AdRules.NEW) return
+        gateway.start()
+        gateway.preloadInterstitial()
+        gateway.want(AdSlot.REWARDED_INTERSTITIAL)
+        preparePrices()
+    }
+
+    /**
+     * A canvas opened (E6): nothing ad-related loads during play. The rewarded interstitial stops being wanted (an expiry
+     * would reload it) and a waiting interstitial load is dropped; ads already loaded stay for the next exit.
+     */
+    fun onCanvasOpened() {
         gateway.unwant(AdSlot.REWARDED_INTERSTITIAL)
-        // Still encoding, or a video or picture waiting for the share sheet: the ad would land during Share.
-        val sharing = when (encodeState(ref)) {
-            is EncodeState.Running, is EncodeState.Video, is EncodeState.Picture -> true
-            else -> false
-        }
-        val block = monetization.interstitialBlock(context(sharing, bonusWatched(ref)))
+        gateway.dropPendingInterstitial()
+    }
+
+    /** Back on the gallery from that completion screen. */
+    suspend fun onLeftFreshCompletion(activity: Activity, ref: CanvasRef, canShow: () -> Boolean = { true }): ReturnAd {
+        // A loaded one stays; under the new rules the gallery wants it again for the next leave (E6).
+        gateway.unwant(AdSlot.REWARDED_INTERSTITIAL)
+        val rules = monetization.adRules()
+        val ctx = context(AdMoment.LEAVE_FRESH_COMPLETION, sharing(ref), bonusWatched(ref))
+        return check(activity, ctx, rules, canShow)
+    }
+
+    /**
+     * Back from an unfinished canvas onto the gallery (ad-moments F2, eng E4): the rewarded interstitial's intro when
+     * the new rules allow it (half done, a gem placed this visit) and it's loaded. Never a plain interstitial on Back
+     * (review D1: AdMob's rules on interstitials after back navigation), so `not_loaded` when the intro isn't ready.
+     */
+    suspend fun onLeftCanvas(activity: Activity, ref: CanvasRef, leave: CanvasLeave, canShow: () -> Boolean = { true }): ReturnAd {
+        val rules = monetization.adRules()
+        return check(activity, context(AdMoment.LEAVE_CANVAS, sharing(ref), leave = leave), rules, canShow)
+    }
+
+    /** Back from a canvas, wherever it lands (E5): `canvas_left` with the progress bucket. */
+    fun canvasLeft(ref: CanvasRef, leave: CanvasLeave) {
+        leave.bucket?.let { analytics.log(AnalyticsEvent.canvasLeft(ref, leave.width, leave.height, it)) }
+    }
+
+    /** Still encoding, or a video or picture waiting for the share sheet: the ad would land during Share. */
+    private fun sharing(ref: CanvasRef): Boolean = when (encodeState(ref)) {
+        is EncodeState.Running, is EncodeState.Video, is EncodeState.Picture -> true
+        else -> false
+    }
+
+    private suspend fun check(activity: Activity, ctx: InterstitialContext, rules: AdRules, canShow: () -> Boolean): ReturnAd {
+        val block = monetization.interstitialBlock(ctx)
         if (block != null) {
             log("interstitial blocked: $block")
+            // Not a pop-up ad moment at all (a finished or untouched canvas, any leave under the classic rules): no event.
+            if (block != AdBlock.WRONG_MOMENT) blocked(ctx.moment, block.name.lowercase(), rules)
             return ReturnAd.NONE
         }
-        if (AdSlot.REWARDED_INTERSTITIAL in gateway.slotsReady.value) return ReturnAd.INTRO
+        // The last moment (E9): a purchase, restore or another screen since the check cancels it.
+        if (!stillAllowed(rules, canShow)) {
+            log("interstitial cancelled at the last moment")
+            blocked(ctx.moment, CANCELLED, rules)
+            return ReturnAd.NONE
+        }
+        if (AdSlot.REWARDED_INTERSTITIAL in gateway.slotsReady.value) {
+            introMoment = ctx.moment
+            introRules = rules
+            return ReturnAd.INTRO
+        }
+        // Leaving a canvas shows only the opt-in intro, never a plain interstitial on Back (founder, review D1).
+        if (ctx.moment == AdMoment.LEAVE_CANVAS) {
+            blocked(ctx.moment, NOT_LOADED, rules)
+            return ReturnAd.NONE
+        }
         val shown = gateway.showInterstitial(
             activity,
             onShown = {
                 monetization.onInterstitialShown()
-                analytics.log(AnalyticsEvent.interstitialShown)
+                analytics.log(AnalyticsEvent.interstitialShown(ctx.moment, rules))
             },
             onClosed = { played -> if (played) _adClosed.value = AdClosed(now(), reward = null) },
         )
         log(if (shown) "interstitial shown" else "interstitial allowed, none loaded")
+        if (!shown) blocked(ctx.moment, NOT_LOADED, rules)
         return if (shown) ReturnAd.INTERSTITIAL else ReturnAd.NONE
+    }
+
+    /** [canShow] is the shell's: its Activity is resumed and the gallery is on top. */
+    private suspend fun stillAllowed(rules: AdRules, canShow: () -> Boolean): Boolean =
+        !monetization.entitlements.value.adsRemoved && monetization.adRules() == rules && canShow() && gateway.adsAllowed()
+
+    private fun blocked(moment: AdMoment, rule: String, rules: AdRules) =
+        analytics.log(AnalyticsEvent.interstitialBlocked(moment, rule, rules))
+
+    /**
+     * A pop-up ad moment passed because another interruption took the return (F4): [rule] is `reminder_ask`,
+     * `review` or `collection_reward`.
+     */
+    suspend fun skippedFor(ref: CanvasRef, moment: AdMoment, rule: String) {
+        // Only an ad the rules would have allowed was lost (a bonus watched isn't read here: reading it releases it).
+        if (monetization.interstitialBlock(context(moment, sharing(ref))) != null) return
+        blocked(moment, rule, monetization.adRules())
     }
 
     /** Left a fresh completion with no interstitial check (another interruption took the return): release its state. */
@@ -124,10 +213,14 @@ class Interstitials(
         bonusWatched(ref)
     }
 
-    /** The intro is on screen: it counts toward the gap and the daily cap whether skipped or watched. */
-    fun introShown() {
-        monetization.onInterstitialShown()
-        analytics.log(AnalyticsEvent.rewardedIntroShown)
+    /**
+     * The intro is on screen. Classic rules: it counts toward the gap and the daily cap whether skipped or watched. New
+     * rules (C3, eng E7): a skip is that exit's ad only; the gap starts when its video really shows ([playIntro]).
+     */
+    suspend fun introShown() {
+        val rules = monetization.adRules()
+        if (rules == AdRules.CLASSIC) monetization.onInterstitialShown()
+        analytics.log(AnalyticsEvent.rewardedIntroShown(introMoment, rules))
     }
 
     /**
@@ -135,13 +228,22 @@ class Interstitials(
      * A shown video starts the rewarded quiet. One that played (closed early or watched) raises [adClosed], with the
      * reward when earned, for the gallery's reminder turn (1.0.9); one that never showed is [IntroOutcome.FAILED].
      */
-    suspend fun playIntro(activity: Activity): IntroOutcome {
-        analytics.log(AnalyticsEvent.rewardedIntroStarted)
+    suspend fun playIntro(activity: Activity, canShow: () -> Boolean = { true }): IntroOutcome {
+        val rules = monetization.adRules()
+        val moment = introMoment
+        analytics.log(AnalyticsEvent.rewardedIntroStarted(moment, rules))
+        // The last moment (E9): a purchase or restore while the intro was up cancels the video.
+        if (monetization.entitlements.value.adsRemoved || !canShow() || !gateway.adsAllowed() || introRules?.let { it != rules } == true) {
+            return IntroOutcome.FAILED
+        }
         val done = CompletableDeferred<Boolean>()
         var earned = false
         val shown = withContext(main) {
             gateway.showSlot(activity, AdSlot.REWARDED_INTERSTITIAL, onEarned = { earned = true }) { shown ->
-                if (shown) monetization.onRewardedShown()
+                if (shown) {
+                    monetization.onRewardedShown()
+                    if (rules == AdRules.NEW) monetization.onInterstitialShown()
+                }
                 done.complete(shown)
             }
         }
@@ -151,7 +253,7 @@ class Interstitials(
             return IntroOutcome.CLOSED_EARLY
         }
         monetization.earnBonusFills()
-        analytics.log(AnalyticsEvent.rewardedIntroWatched)
+        analytics.log(AnalyticsEvent.rewardedIntroWatched(moment, rules))
         val reward = SpotRules.BONUS_FILLS
         analytics.log(AnalyticsEvent.inventoryEarned(reward.item, EarnSource.VIDEO, reward.amount))
         _adClosed.value = AdClosed(now(), reward)
@@ -177,6 +279,12 @@ class Interstitials(
 
     companion object {
         private const val TAG = "GemmoryAds"
+
+        /** `interstitial_blocked`'s rule when the rules allowed an ad but none was loaded (no fill, or never loaded). */
+        private const val NOT_LOADED = "not_loaded"
+
+        /** `interstitial_blocked`'s rule when the last-moment check (E9) cancelled an allowed ad. */
+        private const val CANCELLED = "cancelled"
 
         /** How long after its close a pop-up ad still raises the reminder (eng O1). */
         const val REMINDER_FRESH_MS = 10_000L

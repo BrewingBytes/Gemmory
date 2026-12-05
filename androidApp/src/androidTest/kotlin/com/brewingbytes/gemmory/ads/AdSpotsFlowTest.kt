@@ -109,6 +109,8 @@ class AdSpotsFlowTest {
         // A celebration would sit between Done and the gallery; this tests what the return shows.
         app.resetStreakForTest(celebrations = false)
         app.resetTodaysForTest(enabled = false)
+        // Below every review threshold: Play's review prompt would take the return's slot ahead of the ad (C2).
+        app.resetReviewsForTest({}, finishes = { 0 })
         context.getSharedPreferences("consent", Context.MODE_PRIVATE).edit().putBoolean("firstLaunchDone", true).putBoolean("formMissed", false).commit()
         val hints = context.getSharedPreferences("hints", Context.MODE_PRIVATE).edit().clear()
         CoachHint.entries.forEach { hints.putBoolean(it.key, true) }
@@ -133,6 +135,7 @@ class AdSpotsFlowTest {
         app.resetMonetizationForTest()
         app.resetStreakForTest()
         app.resetTodaysForTest()
+        app.resetReviewsForTest()
         context.getSharedPreferences("hints", Context.MODE_PRIVATE).edit().clear().commit()
         reminders.ask = ReminderAskState.NOT_ASKED
     }
@@ -260,5 +263,42 @@ class AdSpotsFlowTest {
         val after = app.monetization.inventory.value
         val held = { s: InventoryState -> s.fills + s.canvases + s.tokens + s.freezes }
         assertTrue(held(after) > held(before), "the slice paid once more")
+    }
+
+    /** Opens My Photos' [id] canvas, places [gems] gems and goes Back (ad-moments F2). */
+    private fun leaveAt(id: String, gems: Int) {
+        compose.openMyPhotos()
+        waitFor(hasTestTag("tile-photo-$id"))
+        compose.onNodeWithTag("tile-photo-$id").performClick()
+        compose.waitUntil(LOAD_WAIT_MS) { session()?.viewport?.isLaidOut == true }
+        val s = session()!!
+        instrumentation.runOnMainSync { repeat(gems) { s.placeNext() } }
+        scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+    }
+
+    /**
+     * Ad-moments (F2, eng E4/E10): Back from a canvas at half done, with gems placed this visit, shows the rewarded
+     * interstitial's intro on the gallery; Back below half shows nothing.
+     */
+    @Test
+    fun leavingAHalfDoneCanvasShowsThePopUpAd() {
+        scenario = ActivityScenario.launch(MainActivity::class.java)
+        waitFor(hasTestTag("tile-bundled-starter"))
+        waitFor(hasText("Today's gift"), timeout = 15_000)
+        compose.onNodeWithTag("wheel-not-now").performClick()
+
+        // 10 of 48 gems: under half, no ad.
+        leaveAt("spot2", 10)
+        waitFor(hasTestTag("gallery-grid"))
+        Thread.sleep(2_000)
+        assertTrue(compose.onAllNodes(hasTestTag(INTRO_SKIP_TAG)).fetchSemanticsNodes().isEmpty(), "no ad below half")
+        shot("10-leave-below-half-no-ad")
+
+        // 30 of 48 gems (62%): the intro, as that visit's pop-up ad.
+        leaveAt("spot1", 30)
+        waitFor(hasTestTag(INTRO_SKIP_TAG), timeout = 15_000)
+        shot("11-leave-half-done-intro")
+        compose.onNodeWithTag(INTRO_SKIP_TAG).performClick()
+        waitFor(hasTestTag("gallery-grid"))
     }
 }

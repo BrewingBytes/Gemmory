@@ -120,7 +120,10 @@ object RemotePictureTool {
         val groups = mergeCollections(published?.collections.orEmpty(), collections.map { it.copy(titles = normalized(it.titles)) })
         checkCollections(groups, old + pictures, first.reservedIds)
         val issuedAt = maxOf(first.nowSeconds, (oldIssued ?: 0) + 1)
-        val catalog = catalogBytes(RemoteCatalog(issuedAt, old + pictures, groups, published?.minAndroidVersionCode))
+        // Everything else the published catalog carries stays (minAndroidVersionCode, adRules: eng E8).
+        val catalog = catalogBytes(
+            published?.copy(issuedAt = issuedAt, pictures = old + pictures, collections = groups) ?: RemoteCatalog(issuedAt, old + pictures, groups),
+        )
         val signature = sign(catalog, first.signingKey)
         verify(catalog, signature, oldIssued, first, frozen)
 
@@ -281,6 +284,17 @@ object RemotePictureTool {
         writeSigned(dir, next, published.issuedAt, signingKey, reservedIds, trustedKeys)
     }
 
+    /**
+     * Sets which interstitial rules phones use (ad-moments C1, eng E8): [classic] true writes `"adRules": "classic"`,
+     * the rules before ad-moments; false removes it, the new rules. Phones switch at their next daily catalog fetch.
+     * Re-signs with a later `issuedAt`; everything else stays.
+     */
+    fun setAdRules(dir: File, classic: Boolean, nowSeconds: Long, signingKey: File, reservedIds: Set<String>, trustedKeys: List<ByteArray> = RemoteKeys.PRODUCTION) {
+        val published = current(dir, trustedKeys, reservedIds) ?: error("no catalog in $dir")
+        val next = published.copy(issuedAt = maxOf(nowSeconds, published.issuedAt + 1), classicAds = classic)
+        writeSigned(dir, next, published.issuedAt, signingKey, reservedIds, trustedKeys)
+    }
+
     /** A translated title's checks (O-E10): one of the app's languages, and the English title's rules. */
     private fun checkTitles(what: String, titles: Map<String, String>) {
         titles.keys.firstOrNull { it !in Titles.LANGUAGES }?.let { error("$what: $it isn't one of the app's languages ${Titles.LANGUAGES}") }
@@ -322,6 +336,7 @@ object RemotePictureTool {
                 ).apply {
                     if (c.collections.isNotEmpty()) put("collections", Json.Arr(c.collections.map { RemoteCatalogs.collectionEntry(it) }))
                     c.minAndroidVersionCode?.let { put("minAndroidVersionCode", Json.Num(it.toString())) }
+                    if (c.classicAds) put("adRules", Json.Str(RemoteCatalogs.ADS_CLASSIC))
                 },
             ),
         ) + "\n"
@@ -426,6 +441,16 @@ object RemotePictureTool {
             val code = arg("minAndroidVersionCode").toIntOrNull() ?: error("-PminAndroidVersionCode must be a number")
             setMinAndroidVersion(dir, code.takeIf { it != 0 }, now, key, reserved)
             println(if (code == 0) "no minimum Android version now" else "Android apps below versionCode $code must update; commit $dir and open a PR (README → Forcing an update)")
+            return
+        }
+        if (a["mode"] == "adRules") {
+            val classic = when (arg("adRules")) {
+                RemoteCatalogs.ADS_CLASSIC -> true
+                "new" -> false
+                else -> error("-PadRules must be classic or new")
+            }
+            setAdRules(dir, classic, now, key, reserved)
+            println((if (classic) "phones go back to the classic ad rules" else "phones use the new ad rules") + "; commit $dir and open a PR (README → Ad rules switch)")
             return
         }
         if (a["contentChecked"] != "yes") {

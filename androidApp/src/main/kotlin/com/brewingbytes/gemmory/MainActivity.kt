@@ -11,6 +11,8 @@ import androidx.activity.compose.setContent
 import androidx.compose.runtime.CompositionLocalProvider
 import com.brewingbytes.gemmory.ads.LocalAdSpots
 import com.brewingbytes.gemmory.copy.LocalWords
+import com.brewingbytes.gemmory.policy.AdMoment
+import com.brewingbytes.gemmory.policy.CanvasLeave
 import com.brewingbytes.gemmory.policy.Inventory
 import com.brewingbytes.gemmory.ads.ReturnAd
 import com.brewingbytes.gemmory.ads.RewardedIntroSheet
@@ -316,6 +318,16 @@ class MainActivity : ComponentActivity() {
         // This gallery visit is the return from a fresh finish (T45): saved, so a rotation or a restored process on
         // that return doesn't count as a new visit and give Play Games its turn under the return's interruption.
         var finishReturn by rememberSaveable { mutableStateOf(false) }
+        // Back from an unfinished canvas (ad-moments eng E4): what the canvas knew, read before it closed, for the
+        // gallery's leave check. Not saved: a rotation or process death in between drops that one ad moment.
+        var pendingLeave by remember { mutableStateOf<Pair<CanvasRef, CanvasLeave>?>(null) }
+        // This gallery visit's leave check showed an ad or the intro (E10): Play Games' turn, the late celebration and
+        // Today's gift popup wait, one interruption per visit. Saved like finishReturn.
+        var leaveAdReturn by rememberSaveable { mutableStateOf(false) }
+        // The leave check is deciding (policy-thread calls): Today's gift popup waits so the ad can't land on it.
+        var leaveChecking by remember { mutableStateOf(false) }
+        // The pop-up ad may still show (E9): this Activity is resumed and the gallery is on top.
+        val galleryOnTop = { stack.top == Route.Gallery && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) }
         // Done (or back) on a fresh completion (#101): the new streak day's celebration takes its place, once the
         // finish's day is resolved (bounded); otherwise the gallery as before.
         val leaveCompletion: (Route.Completion) -> Unit = { route ->
@@ -335,6 +347,8 @@ class MainActivity : ComponentActivity() {
         // Remote pictures (#43): nothing downloads during play. A check still running stops; the next Gallery visit retries.
         LaunchedEffect(top is Route.Canvas) {
             if (top is Route.Canvas) app.remote.pause()
+            // Nor do ads (ad-moments E6): the gallery's preload stops wanting more while a canvas is open.
+            if (top is Route.Canvas) app.interstitials.onCanvasOpened()
             // The first music plays when the first canvas opens, never on the cold-opened gallery (T42, D24).
             if (top is Route.Canvas) app.music.canvasOpened()
         }
@@ -352,6 +366,13 @@ class MainActivity : ComponentActivity() {
             }
             val review = if (attempt == null && !reward) app.reviews.due() else null
             val interruption = GalleryReturn.choose(askDue = attempt != null, reviewDue = review != null, reward = reward)
+            // Why the ad didn't get this return (ad-moments F4, eng E11): another interruption had the slot.
+            when {
+                reward -> app.interstitials.skippedFor(ref, AdMoment.LEAVE_FRESH_COMPLETION, "collection_reward")
+                interruption == ReturnInterruption.REMINDER_ASK -> app.interstitials.skippedFor(ref, AdMoment.LEAVE_FRESH_COMPLETION, "reminder_ask")
+                interruption == ReturnInterruption.REVIEW -> app.interstitials.skippedFor(ref, AdMoment.LEAVE_FRESH_COMPLETION, "review")
+                else -> Unit
+            }
             when (interruption) {
                 ReturnInterruption.REMINDER_ASK -> attempt?.let {
                     app.reminders.askShown(it)
@@ -369,7 +390,7 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 ReturnInterruption.INTERSTITIAL ->
-                    if (app.interstitials.onLeftFreshCompletion(this@MainActivity, ref) == ReturnAd.INTRO) {
+                    if (app.interstitials.onLeftFreshCompletion(this@MainActivity, ref, galleryOnTop) == ReturnAd.INTRO) {
                         // Counted here, once: a rotation while the intro is up doesn't count it again (review).
                         app.interstitials.introShown()
                         intro = true
@@ -405,7 +426,13 @@ class MainActivity : ComponentActivity() {
             val leftFresh = left is Route.Completion && left != top && completion.fresh.left(left)
             // T56's row or thanks line stays with the completion it was asked on.
             if (left is Route.Completion && (top as? Route.Completion)?.ref != left.ref) completion.leftCompletion(left.ref)
-            if (top != Route.Gallery) finishReturn = false
+            if (top != Route.Gallery) {
+                finishReturn = false
+                leaveAdReturn = false
+            }
+            // Back from an unfinished canvas onto the gallery (E4); any other way off a canvas drops it.
+            val leave = pendingLeave?.takeIf { (ref, _) -> left is Route.Canvas && left.ref == ref && top == Route.Gallery }
+            if (top !is Route.Canvas) pendingLeave = null
             // Leaving the first gallery session ends the share landing (T50): a canvas opened by hand, Settings, anything.
             if (left == Route.Gallery && top != Route.Gallery) app.sharedLanding.leftGallery()
             when {
@@ -423,15 +450,36 @@ class MainActivity : ComponentActivity() {
                         finishReturn = true
                         CanvasStore.refOfReminderKey(waiting)?.let { returnChain(it) }
                     } else {
-                        celebrateLate()
+                        // Leaving a canvas (ad-moments F2): canvas_left, then a pop-up ad when the rules allow; one that
+                        // shows is this visit's interruption (E10).
+                        if (leave != null) {
+                            leaveChecking = true
+                            val shown = try {
+                                app.interstitials.onLeftCanvas(this@MainActivity, leave.first, leave.second, galleryOnTop)
+                            } finally {
+                                leaveChecking = false
+                            }
+                            when (shown) {
+                                ReturnAd.INTRO -> {
+                                    app.interstitials.introShown()
+                                    intro = true
+                                    leaveAdReturn = true
+                                }
+                                ReturnAd.INTERSTITIAL -> leaveAdReturn = true
+                                ReturnAd.NONE -> Unit
+                            }
+                        }
+                        if (!leaveAdReturn) celebrateLate()
                         // Play Games' turn (T45): a visit that isn't a fresh-finish return, with nothing pushed or shown
                         // over it and no reminder or widget tap about to open something over it (a cold start from one).
                         val clear = stack.top == Route.Gallery && reminderAsk == null && !reviewing && rewarded.ui == null && !adsReminder &&
-                            reminderTap == null && !widgetTap
+                            reminderTap == null && !widgetTap && !intro && !leaveAdReturn
                         if (clear) app.onGalleryVisit(finishReturn)
                     }
                 }
             }
+            // The next leave's pop-up ads load on the gallery, never during play (E6); a no-op under the classic rules.
+            if (top == Route.Gallery) app.interstitials.onGallery()
         }
         // The shared picture landing (T50): the gallery is in view once its tiles have loaded and consent has settled
         // (the EEA form shows over it), and only then may a share link's picture open over it.
@@ -597,7 +645,7 @@ class MainActivity : ComponentActivity() {
                     onSharedOfferGone = app.sharedLanding::offerGone,
                     // Today's gift popup (1.0.7, DR-D8) never takes a fresh finish's return, nor lands over the shell's
                     // own sheets or a reminder or widget tap about to open something.
-                    giftPopupBlocked = finishReturn || sheetUp || reminderTap != null || widgetTap || landing != null,
+                    giftPopupBlocked = finishReturn || leaveAdReturn || leaveChecking || sheetUp || reminderTap != null || widgetTap || landing != null,
                 )
                 if (intro) {
                     RewardedIntroSheet(
@@ -606,7 +654,7 @@ class MainActivity : ComponentActivity() {
                             intro = false
                             // The reward is granted in the app's scope, so a recreated Activity can't drop it (review); its
                             // line comes back through Interstitials.adClosed: in the ads sheet, or the gallery (1.0.9, DR3).
-                            app.appScope.launch { app.interstitials.playIntro(this@MainActivity) }
+                            app.appScope.launch { app.interstitials.playIntro(this@MainActivity, galleryOnTop) }
                         },
                         onSkip = { intro = false },
                     )
@@ -690,6 +738,10 @@ class MainActivity : ComponentActivity() {
                 ref = top.ref,
                 entry = top.entry,
                 onBack = { stack.pop() },
+                onLeft = {
+                    app.interstitials.canvasLeft(top.ref, it)
+                    pendingLeave = top.ref to it
+                },
                 onFinished = {
                     app.monetization.onPictureFinished()
                     completion.onFinished(top.ref)

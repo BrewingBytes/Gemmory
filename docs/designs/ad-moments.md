@@ -32,7 +32,7 @@ allow is lost to the rules around it, not to players refusing it.
 | # | Decision |
 |---|---|
 | F1 | Drop "never before the 2nd finished picture": an interstitial may follow the first finish. |
-| F2 | An interstitial when the player leaves a canvas at 50% or more (and not finished), under the same caps. The rule "No ads on the play canvas" becomes "No ad during play: leaving the canvas is a break". AGENTS.md, gemmory.md and the design system change with it. |
+| F2 | An interstitial when the player leaves a canvas at 50% or more (and not finished), under the same caps (narrowed by R1: the opt-in intro only). The rule "No ads on the play canvas" becomes "No ad during play: leaving the canvas is a break". AGENTS.md, gemmory.md and the design system change with it. |
 | F3 | A `canvas_left` event with a progress bucket: 0-25, 25-50, 50-75, 75-99%. |
 | F4 | An `interstitial_blocked` event naming the rule that blocked each ad moment. |
 
@@ -68,7 +68,7 @@ allow is lost to the rules around it, not to players refusing it.
 - **The return's ad state** (bonus watched) is captured once and released when the return ends, not before the check.
 - **Events:** `canvas_left` (`source`, `size`, `progress` = `0` | `1_24` | `25_49` | `50_74` | `75_99`).
   `interstitial_blocked` (`moment` = `fresh_completion` | `leave_canvas`; `rule` = the lowercased AdBlock name, or
-  `reminder_ask`, `review`, `collection_reward`, `no_gem`, `switch_off`, `no_fill`). `moment` is also added to
+  `reminder_ask`, `review`, `collection_reward`, `no_gem`, `switch_off`, `not_loaded`). `moment` is also added to
   `interstitial_shown` and the intro events. Register the custom dimensions (reading-first-30-days.md).
 - **C4 read:** a real 14-day baseline before release (the 3 impressions above are 30 days). Success counts AdMob
   interstitial plus rewarded-interstitial impressions; intro sheets, skips and videos are reported apart. Compare by
@@ -102,14 +102,14 @@ code paths below. Engineering choices were made here; only D11 and D12 went to t
  canvas (PlayScreen)                         MainActivity (shell)                      Interstitials / AdPolicy
  ───────────────────                         ────────────────────                      ────────────────────────
  Back / top-bar Back
-   leave = CanvasLeave(placed, total,  ──►  pendingLeave = leave (saveable)
-           placedThisVisit)                 stack.pop()
+   leave = CanvasLeave(placed, total,  ──►  log canvas_left(progress bucket), wherever Back lands
+           placedThisVisit)                 pendingLeave = leave
+                                            stack.pop()
    vm.close()                               LaunchedEffect(top):
                                               left is Canvas && top == Gallery
                                               && pendingLeave != null  ──────────►  onLeftCanvas(activity, ref, leave)
-                                                                                      log canvas_left(progress bucket)
                                                                                       blockFor(LEAVE_CANVAS ctx)
-                                                                                        null ─► intro ready? INTRO : show interstitial
+                                                                                        null ─► intro ready? INTRO : not_loaded (R1)
                                                                                         rule ─► log interstitial_blocked(moment, rule)
  completion screen ─ Done/Back ──────────►  returnChain (unchanged order:
                                               reward → reminder ask → review → ad) ──►  onLeftFreshCompletion (as today)
@@ -126,14 +126,15 @@ code paths below. Engineering choices were made here; only D11 and D12 went to t
 | E2 | The GMRA file doesn't change. `firstSessionOver`, `finishes`, `interstitialDay`/`interstitialsToday` stay written in both rule sets; `NEW` just doesn't block on them. | A v2 would load every player as a fresh install (subagent F2). `CLASSIC` after a rollback needs the counters to be current. |
 | E3 | The gem guard is **gems placed during this canvas visit** (`CanvasLeave.placedThisVisit > 0`), not a stored flag. | An ad only ever shows at an exit, so "since the last ad" and "this visit" differ only when the last exit's ad was blocked. "This visit" is stricter on back-out loops and needs no storage or restart rule (Codex 9, subagent F2). |
 | E4 | Leaving a canvas counts only when Back pops a canvas onto the Gallery with `0 < placed < total`. Not: rotation, backgrounding, process death, a reminder or widget tap (canvas → canvas, `play.close()` paths), Settings, Play again. The `SHARING` check uses `encodeState(ref)` as the completion does. | The shell can't read progress after `vm.close()` (PlayScreen.kt:165), so `PlayScreen.onBack` gets a `CanvasLeave` read from the session before close. `composeApp` common code, so iOS gets the same hook. |
-| E5 | `canvas_left` is logged on every canvas → Gallery Back, before the ad check, with `source`, `size`, `progress` = `0` \| `1_24` \| `25_49` \| `50_74` \| `75_99`. 50% means `placed * 2 >= total`. | F3. Process death and swipe-away are not seen: the doc says so, and the read is "left by Back", not "abandoned". |
+| E5 | `canvas_left` is logged on every Back from an unfinished canvas, wherever it lands (review: it was gallery-only), before the ad check, with `source`, `size`, `progress` = `0` \| `1_24` \| `25_49` \| `50_74` \| `75_99`. 50% means `placed * 2 >= total`. | F3. Process death and swipe-away are not seen: the doc says so, and the read is "left by Back", not "abandoned". |
 | E6 | **Preload on the Gallery, never during play.** When the Gallery shows and `NEW` rules could allow an ad soon (not removed, not VIP), `preloadInterstitial()` runs if no fresh ad is held; the rewarded interstitial is wanted for the leave check as for the completion. An ad held over 55 min is dropped and reloaded on the next Gallery visit. The standard interstitial also retries when consent or the SDK becomes ready, like wanted slots (Codex 8). | "Nothing downloads during play" (#43) and canvas frame timing (A06, T62). A loaded ad lives 55 min, longer than most canvas visits. The cost is more unused loads, which AdMob doesn't charge. |
 | E7 | **C3:** under `NEW`, `introShown()` no longer calls `onInterstitialShown()`; `playIntro` calls it when the video really shows. A skip still ends that exit (`ReturnAd.INTRO` returned) and resets nothing else. Under `CLASSIC`, today's counting. | Founder C3. |
 | E8 | **The catalog field** is `"adRules": "classic"`. Absent or any other value means `NEW` (D11). Parsed in `RemoteCatalog.check`, carried by every writer through `published.copy(...)` (publish, withdraw, titles, minAndroid), set with a new `:shared:setAdRules -PadRules=classic\|new` task beside `setMinAndroidVersion`. The app reads the cached verified catalog at start and after each refresh, so an offline cold start keeps the last value. | C1. One field, one owner. `issuedAt` moves forward on each set, so an old catalog can't replay "new". |
-| E9 | **Last-moment check** in `Interstitials` before any show and before the intro's video: entitlements, the current rules, `top == Gallery`, the resumed Activity. A purchase or restore between the check and the show cancels it. | Codex 4. |
+| E9 | **Last-moment check** in `Interstitials` before any show and before the intro's video: entitlements, consent (`AdGateway.adsAllowed`, added in review), the current rules, `top == Gallery`, the resumed Activity. A purchase or restore between the check and the show cancels it. | Codex 4. |
 | E10 | **The gallery visit after a leave** is one interruption: when the leave check shows an ad or the intro, `celebrateLate`, Play Games' turn and Today's gift popup wait (they already gate on `intro`/`rewarded.ui`; add the leave ad to `clear` and `giftCalm`). | Subagent F6. |
-| E11 | `interstitial_blocked` (`moment` = `fresh_completion` \| `leave_canvas`, `rule` = lowercased `AdBlock`, or `reminder_ask`, `review`, `collection_reward`, `no_fill` when allowed but nothing was loaded; `rules` = `new` \| `classic`). `interstitial_shown`, `rewarded_offer_seen`, `rewarded_offered`, `rewarded_watched` for the intro gain `moment` and `rules`. Register `moment`, `rule`, `rules`, `progress` as custom dimensions. | F4, Codex 10/11, subagent F13/F14. Short names, under GA4's limits. |
+| E11 | `interstitial_blocked` (`moment` = `fresh_completion` \| `leave_canvas`, `rule` = lowercased `AdBlock`, or `reminder_ask`, `review`, `collection_reward` (only when the rules would have allowed the ad: review), `not_loaded` when allowed but nothing was loaded; `rules` = `new` \| `classic`). `interstitial_shown`, `rewarded_offer_seen`, `rewarded_offered`, `rewarded_watched` for the intro gain `moment` and `rules`. Register `moment`, `rule`, `rules`, `progress` as custom dimensions. | F4, Codex 10/11, subagent F13/F14. Short names, under GA4's limits. |
 | E12 | **C2 stays code-free:** `GalleryReturn.choose` is unchanged. Only `MIN_FINISHES`'s removal under `NEW` lets the first finish reach the ad when no ask or review is due. | D7, D10. |
+| R1 | **Leaving a canvas shows only the opt-in intro** (the rewarded interstitial's "A short video for 1 fill" sheet, with Skip), never a plain interstitial; when the intro isn't loaded, nothing shows and `interstitial_blocked` logs `not_loaded`. The plain interstitial stays on the fresh-completion exit. | Pre-landing review (adversarial pass, founder D1, 2026-12-05): unbounded plain interstitials on Back are the pattern AdMob's interstitial guidance warns about. Cost: Unity doesn't bid on rewarded interstitials, so fewer leaves fill. |
 
 ### Edge cases
 
@@ -141,7 +142,7 @@ code paths below. Engineering choices were made here; only D11 and D12 went to t
 - A canvas opened from Preview (new photo) and left: lands on Gallery (the photo flow is dropped), counts.
 - Finished canvas reopened from the gallery: `placed == total`, no leave ad (the completion still owns that).
 - VIP or Remove ads mid-visit: E9 cancels. Ads off build (`gemmory.ads.enabled=false`): `NoAds` gateway, nothing shows, `canvas_left` still logs.
-- Consent not settled on the first launch: no SDK, nothing loaded, `interstitial_blocked` logs `no_fill`.
+- Consent not settled on the first launch: no SDK, nothing loaded, `interstitial_blocked` logs `not_loaded`.
 - Clock moved back: `normalizeMovedClock` keeps working for the 3-minute and 2-minute gaps.
 
 ### Failure modes
@@ -149,7 +150,7 @@ code paths below. Engineering choices were made here; only D11 and D12 went to t
 | Path | Realistic failure | Covered by | Seen by the player |
 |---|---|---|---|
 | Leave canvas | Progress read after close → 0, ad never shows | E4 + PlayScreen leave test | Silent; caught by the unit test and `canvas_left` buckets all `0` |
-| Preload | Ad expired at the leave | E6 reload + `no_fill` event | Nothing shows (fine) |
+| Preload | Ad expired at the leave | E6 reload + `not_loaded` event | Nothing shows (fine) |
 | Catalog | A writer drops `adRules` → rollback undone | E8 + a writer round-trip test per task | Silent: guarded by the test |
 | Intro | Purchase during the intro sheet | E9 | No video; sheet closes |
 | Rules | `NEW` blocks on a stale counter | E1 test table | Silent: guarded by tests |
@@ -164,11 +165,11 @@ No failure is untested, unhandled and silent at once: **0 critical gaps**.
   Switching `NEW` → `CLASSIC` mid-day applies the old caps with the counters `NEW` kept.
 - `RemoteCatalogTest`: `adRules` parsed (`classic`, absent, junk); `RemotePictureToolTest`: publish, withdraw, titles and
   `setMinAndroidVersion` keep it; `setAdRules` sets it and moves `issuedAt`.
-- `InterstitialsTest` (new, JVM, fake gateway): skipped intro doesn't count under `NEW`, does under `CLASSIC`; last-moment
-  check cancels after a purchase; leave below half logs `canvas_left` and `interstitial_blocked`.
+- `AdSpotsTest` `adMoments*` (JVM, fake gateway; planned as `InterstitialsTest`): skipped intro doesn't count under
+  `NEW`, does under `CLASSIC`; last-moment check cancels after a purchase; leave below half logs `interstitial_blocked`;
+  a leave with no intro loaded logs `not_loaded` (R1). `PlayViewModelTest`: `leave()` counts only this visit's gems.
 - `AnalyticsTest`: the new events' names and params; `canvas_left` buckets at 0, 1, 24, 25, 49, 50, 74, 75, 99.
-- Connected: `AdSpotsFlowTest` gains leave-at-60% shows the test interstitial, leave-at-30% doesn't, back-out with no gem
-  doesn't. Emulator screenshots of the leave ad and the gallery after it for the PR body.
+- Connected: `AdSpotsFlowTest` gains leave-at-half shows the intro sheet, leave below half doesn't. Emulator screenshots of the leave ad and the gallery after it for the PR body.
 
 ### Docs in the same PR
 

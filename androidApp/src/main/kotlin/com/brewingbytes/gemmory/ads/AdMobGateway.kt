@@ -116,6 +116,12 @@ interface AdGateway {
 
     fun unwant(slot: AdSlot) = Unit
 
+    /** Consent still allows ads now (ad-moments E9): a loaded ad isn't shown after consent was withdrawn. */
+    fun adsAllowed(): Boolean = true
+
+    /** A canvas opened (ad-moments E6): an interstitial load waiting for consent, the SDK or a resume doesn't run during play. */
+    fun dropPendingInterstitial() = Unit
+
     /**
      * Shows [slot]'s ready ad at once, never waiting for a load (eng D4). [onEarned] on the reward; [onClosed] once
      * it's gone, `shown = false` when it failed to show. False when none is ready.
@@ -175,6 +181,9 @@ class AdMobGateway(
     /** No Activity was on screen for an interstitial load: it runs on the next resume. */
     private var interstitialRetry = false
 
+    /** An interstitial load asked for before consent or the SDK allowed it: it runs when they do (ad-moments E6, Codex 8). */
+    private var interstitialPending = false
+
     init {
         resumed.onResumed = {
             if (interstitialRetry) {
@@ -204,12 +213,23 @@ class AdMobGateway(
         loadWanted()
     }
 
+    override fun adsAllowed(): Boolean = consent.canRequestAds.value
+
+    override fun dropPendingInterstitial() {
+        interstitialPending = false
+        interstitialRetry = false
+    }
+
     override fun unwant(slot: AdSlot) {
         // A loaded ad stays until it's shown or expires: the next moment may come within the hour.
         wanted -= slot
     }
 
     private fun loadWanted() {
+        if (interstitialPending && canLoad()) {
+            interstitialPending = false
+            preloadInterstitial()
+        }
         if (wanted.isEmpty()) return
         if (!canLoad()) {
             // Consent allows ads but the SDK isn't up yet: start it; its init loads the slots.
@@ -361,7 +381,13 @@ class AdMobGateway(
     }
 
     override fun preloadInterstitial() {
-        if (!canLoad() || freshInterstitial() != null || interstitialLoading) return
+        if (!canLoad()) {
+            // Retried by loadWanted once consent settles or the SDK is up, like the wanted slots.
+            interstitialPending = true
+            if (consent.canRequestAds.value && !sdkReady) scope.launch { start() }
+            return
+        }
+        if (freshInterstitial() != null || interstitialLoading) return
         // Interstitials load with the Activity on screen (Unity mediation); rewarded loads keep the app context.
         val activity = resumed.current() ?: run { interstitialRetry = true; return }
         interstitialLoading = true
