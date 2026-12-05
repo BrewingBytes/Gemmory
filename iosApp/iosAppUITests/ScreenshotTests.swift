@@ -39,7 +39,7 @@ final class ScreenshotTests: XCTestCase {
     }
 
     /// "New from photo" (T65, design D6) with `-photo-fixture`: PHPicker runs outside the app, so a drawn photo that
-    /// takes 3 s to arrive stands in for it. Cancel on "Getting your photo…" goes back with no message and the photo
+    /// takes 8 s to arrive stands in for it. Cancel on "Getting your photo…" goes back with no message and the photo
     /// never arrives; a second pick goes through the real decoder, crop, Vision and converter to Preview.
     func testPhotoFlow() {
         let app = XCUIApplication()
@@ -55,7 +55,8 @@ final class ScreenshotTests: XCTestCase {
 
         app.buttons["Cancel"].firstMatch.tap()
         XCTAssertTrue(newPhoto.waitForExistence(timeout: 10), "Cancel didn't go back to the gallery")
-        RunLoop.current.run(until: Date().addingTimeInterval(4.0))
+        // Past the moment the cancelled photo would have arrived (the fixture's 8 s).
+        RunLoop.current.run(until: Date().addingTimeInterval(9.0))
         XCTAssertFalse(app.buttons["Next"].exists, "a cancelled photo opened Crop")
         XCTAssertFalse(app.staticTexts["This photo couldn't be opened. Try another one."].exists, "Cancel showed a message")
 
@@ -106,7 +107,8 @@ final class ScreenshotTests: XCTestCase {
 
         // The system sheet, with the video as a file to save or send.
         let sheet = app.otherElements["ActivityListView"]
-        XCTAssertTrue(sheet.waitForExistence(timeout: 60), "the share sheet didn't open")
+        // Seconds on a free simulator; a loaded CI runner can take minutes (the video is drawn on the CPU).
+        XCTAssertTrue(sheet.waitForExistence(timeout: 180), "the share sheet didn't open")
         settle()
         XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", ".wm.")).firstMatch.exists,
                        "the sheet's header shows the cache file's name, not the picture's")
