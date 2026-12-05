@@ -6,6 +6,8 @@ import com.brewingbytes.gemmory.converter.CanvasSize
 import com.brewingbytes.gemmory.converter.ColorChoice
 import com.brewingbytes.gemmory.photo.ConverterException
 import com.brewingbytes.gemmory.photo.FaceDetectorException
+import com.brewingbytes.gemmory.policy.AdMoment
+import com.brewingbytes.gemmory.policy.AdRules
 import com.brewingbytes.gemmory.policy.ConsentModeV2
 import com.brewingbytes.gemmory.policy.EarnSource
 import com.brewingbytes.gemmory.policy.Item
@@ -295,7 +297,10 @@ class TelemetryTest {
             AnalyticsEvent("grace_unlock_granted", mapOf("reward_type" to "picture", "placement" to "locked_picture")),
             AnalyticsEvent.graceUnlockGranted(RewardType.PICTURE),
         )
-        assertEquals(AnalyticsEvent("interstitial_shown", mapOf("placement" to "interstitial")), AnalyticsEvent.interstitialShown)
+        assertEquals(
+            AnalyticsEvent("interstitial_shown", mapOf("placement" to "interstitial", "moment" to "leave_canvas", "rules" to "new")),
+            AnalyticsEvent.interstitialShown(AdMoment.LEAVE_CANVAS, AdRules.NEW),
+        )
         // 1.0.7 (analytics audit D22): the spots' funnel by placement, the rewarded interstitial's own placement.
         assertEquals(
             AnalyticsEvent("rewarded_offer_seen", mapOf("reward_type" to "completion_bonus", "placement" to "completion_bonus")),
@@ -303,9 +308,27 @@ class TelemetryTest {
         )
         assertEquals(mapOf("placement" to "daily_chest"), AnalyticsEvent.rewardedWatched(RewardType.DAILY_GIFT).params - "reward_type")
         assertEquals(mapOf("placement" to "double_wheel"), AnalyticsEvent.rewardedOffered(RewardType.SAME_AGAIN).params - "reward_type")
-        assertEquals(AnalyticsEvent("rewarded_offer_seen", mapOf("placement" to "rewarded_interstitial")), AnalyticsEvent.rewardedIntroShown)
-        assertEquals(AnalyticsEvent("rewarded_offered", mapOf("placement" to "rewarded_interstitial")), AnalyticsEvent.rewardedIntroStarted)
-        assertEquals(AnalyticsEvent("rewarded_watched", mapOf("placement" to "rewarded_interstitial")), AnalyticsEvent.rewardedIntroWatched)
+        assertEquals(
+            AnalyticsEvent("rewarded_offer_seen", mapOf("placement" to "rewarded_interstitial", "moment" to "fresh_completion", "rules" to "classic")),
+            AnalyticsEvent.rewardedIntroShown(AdMoment.LEAVE_FRESH_COMPLETION, AdRules.CLASSIC),
+        )
+        assertEquals(
+            AnalyticsEvent("rewarded_offered", mapOf("placement" to "rewarded_interstitial", "moment" to "fresh_completion", "rules" to "classic")),
+            AnalyticsEvent.rewardedIntroStarted(AdMoment.LEAVE_FRESH_COMPLETION, AdRules.CLASSIC),
+        )
+        assertEquals(
+            AnalyticsEvent("rewarded_watched", mapOf("placement" to "rewarded_interstitial", "moment" to "fresh_completion", "rules" to "classic")),
+            AnalyticsEvent.rewardedIntroWatched(AdMoment.LEAVE_FRESH_COMPLETION, AdRules.CLASSIC),
+        )
+        // Ad-moments (F3, F4, eng E5/E11): where a canvas was left, and why a pop-up ad moment passed without an ad.
+        assertEquals(
+            AnalyticsEvent("canvas_left", mapOf("source" to "bundled", "size" to "starter", "progress" to "50_74")),
+            AnalyticsEvent.canvasLeft(CanvasRef(CanvasKind.BUNDLED, "starter"), 24, 24, "50_74"),
+        )
+        assertEquals(
+            AnalyticsEvent("interstitial_blocked", mapOf("rule" to "no_gem", "moment" to "leave_canvas", "rules" to "new")),
+            AnalyticsEvent.interstitialBlocked(AdMoment.LEAVE_CANVAS, "no_gem", AdRules.NEW),
+        )
         assertEquals(AnalyticsEvent("vip_purchased", mapOf("period" to "weekly", "source" to "paywall")), AnalyticsEvent.vipPurchased("weekly"))
         assertEquals(AnalyticsEvent("remove_ads_purchased", mapOf("source" to "ads_reminder")), AnalyticsEvent.removeAdsPurchased("ads_reminder"))
         // 1.0.6: the purchase funnel, by product id and paywall source only.

@@ -9,12 +9,13 @@ import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
+/** The classic rules (before ad-moments), kept as the catalog's rollback (eng E1): every row as it was. */
 class AdPolicyTest {
     private val clock = FakeClock()
     private val store = CodecStore(AdPolicyCodec::encode) { (AdPolicyCodec.decode(it) as? Decoded.Ok)?.value }
     private val leave = InterstitialContext(AdMoment.LEAVE_FRESH_COMPLETION, Entitlements.FREE)
 
-    private fun policy() = AdPolicy(clock.day, store)
+    private fun policy() = AdPolicy(clock.day, store) { AdRules.CLASSIC }
 
     /** Second launch and two finished pictures: every rule but the one under test is satisfied. */
     private fun eligible(): AdPolicy {
@@ -36,6 +37,7 @@ class AdPolicyTest {
             Row("leaving a completion still", AdBlock.WRONG_MOMENT, leave.copy(moment = AdMoment.LEAVE_COMPLETION_STILL)),
             Row("on the play canvas", AdBlock.WRONG_MOMENT, leave.copy(moment = AdMoment.PLAY_CANVAS)),
             Row("before or during share", AdBlock.WRONG_MOMENT, leave.copy(moment = AdMoment.SHARE)),
+            Row("leaving a canvas: never under the classic rules", AdBlock.WRONG_MOMENT, leave.copy(moment = AdMoment.LEAVE_CANVAS, leave = CanvasLeave(80, 100, 5))),
             Row("leaving while the video is still being made", AdBlock.SHARING, leave.copy(sharing = true)),
             // ad-spots R2-1: a bonus watched on this completion blocks both formats on its exit, however long ago.
             Row("bonus watched on this completion, 3 min ago", AdBlock.BONUS_WATCHED, leave.copy(bonusWatched = true)) { c ->

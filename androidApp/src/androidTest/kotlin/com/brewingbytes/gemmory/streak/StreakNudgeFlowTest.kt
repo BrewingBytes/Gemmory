@@ -16,6 +16,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.brewingbytes.gemmory.BuildConfig
 import com.brewingbytes.gemmory.GemmoryApp
 import com.brewingbytes.gemmory.MainActivity
+import com.brewingbytes.gemmory.ads.NoAds
 import com.brewingbytes.gemmory.app.A11yTestSupport
 import com.brewingbytes.gemmory.billing.BillingBackends
 import com.brewingbytes.gemmory.gallery.STREAK_NUDGE_TAG
@@ -73,6 +74,8 @@ class StreakNudgeFlowTest {
         val hints = context.getSharedPreferences("hints", Context.MODE_PRIVATE).edit()
         CoachHint.entries.forEach { hints.putBoolean(it.key, true) }
         hints.commit()
+        // No real AdMob: since ad-moments a first finish may show an interstitial, which would cover the gallery (#50).
+        app.resetMonetizationForTest(NoAds)
         app.resetTodaysForTest(enabled = false)
         app.resetCollectionsForTest()
         app.resetReviewsForTest({}, finishes = { 0 })
@@ -87,6 +90,7 @@ class StreakNudgeFlowTest {
         clearState()
         context.getSharedPreferences("hints", Context.MODE_PRIVATE).edit().clear().commit()
         app.streakNudge = true
+        app.resetMonetizationForTest()
         app.resetStreakForTest()
         app.resetTodaysForTest()
         app.resetCollectionsForTest()
