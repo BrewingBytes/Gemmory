@@ -1,6 +1,9 @@
 package com.brewingbytes.gemmory.ads
 
 import android.app.Activity
+import com.brewingbytes.gemmory.policy.AdMoment
+import com.brewingbytes.gemmory.policy.AdRules
+import com.brewingbytes.gemmory.policy.CanvasLeave
 import com.brewingbytes.gemmory.policy.DayClock
 import com.brewingbytes.gemmory.policy.Entitlements
 import com.brewingbytes.gemmory.policy.Item
@@ -81,7 +84,11 @@ class AdSpotsTest {
 
         override fun showRewarded(activity: Activity, onEarned: () -> Unit, onClosed: (shown: Boolean) -> Unit) = false
 
-        override fun preloadInterstitial() = Unit
+        var preloads = 0
+
+        override fun preloadInterstitial() {
+            preloads++
+        }
 
         override fun showInterstitial(activity: Activity, onShown: () -> Unit): Boolean {
             if (!interstitialLoaded) return false
@@ -130,6 +137,9 @@ class AdSpotsTest {
         }
     }
 
+    /** The catalog's rules switch (ad-moments C1): the classic rules unless a test says otherwise. */
+    private var rules = AdRules.CLASSIC
+
     private fun TestScope.monetization(): Monetization = Monetization(
         filesDir = tmp.root,
         clock = clock,
@@ -138,6 +148,8 @@ class AdSpotsTest {
         policy = UnconfinedTestDispatcher(testScheduler),
         reporter = {},
         entitlements = entitlements,
+        // The rules before ad-moments unless a test switches to the new ones (the "ad-moments" tests below).
+        rules = { rules },
     )
 
     private fun TestScope.spots(m: Monetization, gateway: AdGateway) =
@@ -455,6 +467,171 @@ class AdSpotsTest {
         ads.leftWithoutAd(ref)
         assertFalse(AdSlot.REWARDED_INTERSTITIAL in gateway.wanted)
         assertFalse(spots.takeBonusWatched(ref))
+    }
+
+    private fun leave(placed: Int, total: Int = 100, thisVisit: Int = 1) = CanvasLeave(placed, total, thisVisit, 24, 24)
+
+    private fun blocked(rule: String, moment: String = "leave_canvas") =
+        AnalyticsEvent("interstitial_blocked", mapOf("rule" to rule, "moment" to moment, "rules" to "new"))
+
+    /**
+     * Ad-moments C5, F1, F2 (eng E4/E5/E11): under the new rules the first finish of the first session may show an ad;
+     * leaving a canvas does at half done with a gem placed this visit; 3 minutes between pop-up ads; every leave logs
+     * canvas_left, every blocked moment its rule.
+     */
+    @Test
+    fun adMomentsTheFirstFinishAndLeavingACanvas() = runTest(UnconfinedTestDispatcher()) {
+        rules = AdRules.NEW
+        val m = monetization()
+        val gateway = FakeGateway()
+        val ads = Interstitials(m, gateway, { EncodeState.Idle }, analytics, log = {}, main = EmptyCoroutineContext, now = { 0L })
+
+        assertEquals(ReturnAd.INTERSTITIAL, ads.onLeftFreshCompletion(FAKE_ACTIVITY, ref), "first session, no finish counted yet")
+        assertEquals(
+            AnalyticsEvent("interstitial_shown", mapOf("placement" to "interstitial", "moment" to "fresh_completion", "rules" to "new")),
+            events.last(),
+        )
+
+        now += 2 * 60_000
+        events.clear()
+        assertEquals(ReturnAd.NONE, ads.onLeftCanvas(FAKE_ACTIVITY, ref, leave(60)))
+        assertEquals(listOf(blocked("too_soon")), events)
+        ads.canvasLeft(ref, leave(60))
+        assertEquals(AnalyticsEvent("canvas_left", mapOf("source" to "bundled", "size" to "starter", "progress" to "50_74")), events.last())
+
+        now += 60_000
+        events.clear()
+        assertEquals(ReturnAd.NONE, ads.onLeftCanvas(FAKE_ACTIVITY, ref, leave(49)))
+        assertEquals(blocked("below_half"), events.last())
+        assertEquals(ReturnAd.NONE, ads.onLeftCanvas(FAKE_ACTIVITY, ref, leave(80, thisVisit = 0)))
+        assertEquals(blocked("no_gem"), events.last())
+        events.clear()
+        assertEquals(ReturnAd.NONE, ads.onLeftCanvas(FAKE_ACTIVITY, ref, leave(0, thisVisit = 0)))
+        assertTrue(events.isEmpty(), "an untouched canvas is no ad moment")
+        assertEquals(ReturnAd.NONE, ads.onLeftCanvas(FAKE_ACTIVITY, ref, leave(50)), "never a plain interstitial on Back (D1)")
+        assertEquals(blocked("not_loaded"), events.last())
+        assertEquals(1, gateway.shown.size)
+        gateway.ready.value = setOf(AdSlot.REWARDED_INTERSTITIAL)
+        assertEquals(ReturnAd.INTRO, ads.onLeftCanvas(FAKE_ACTIVITY, ref, leave(50)), "half done: the opt-in intro")
+    }
+
+    /** Ad-moments C3 (eng E7): a skipped intro is that exit's ad only; a video that plays starts the gap and the quiet. */
+    @Test
+    fun adMomentsASkippedIntroStartsNoGap() = runTest(UnconfinedTestDispatcher()) {
+        rules = AdRules.NEW
+        val m = monetization()
+        val gateway = FakeGateway()
+        val ads = Interstitials(m, gateway, { EncodeState.Idle }, analytics, log = {}, main = EmptyCoroutineContext, now = { 0L })
+
+        gateway.ready.value = setOf(AdSlot.REWARDED_INTERSTITIAL)
+        assertEquals(ReturnAd.INTRO, ads.onLeftCanvas(FAKE_ACTIVITY, ref, leave(70)))
+        ads.introShown()
+        assertEquals(
+            AnalyticsEvent("rewarded_offer_seen", mapOf("placement" to "rewarded_interstitial", "moment" to "leave_canvas", "rules" to "new")),
+            events.last(),
+        )
+        // Skipped: the next exit may show one at once (the finish exit's plain interstitial here).
+        gateway.ready.value = emptySet()
+        assertEquals(ReturnAd.INTERSTITIAL, ads.onLeftFreshCompletion(FAKE_ACTIVITY, ref))
+
+        now += 3 * 60_000
+        gateway.ready.value = setOf(AdSlot.REWARDED_INTERSTITIAL)
+        assertEquals(ReturnAd.INTRO, ads.onLeftCanvas(FAKE_ACTIVITY, ref, leave(70)))
+        ads.introShown()
+        assertEquals(IntroOutcome.WATCHED, ads.playIntro(FAKE_ACTIVITY))
+        assertEquals("leave_canvas", events.first { it.name == "rewarded_watched" }.params["moment"])
+        now += 2 * 60_000 + 30_000
+        assertEquals(ReturnAd.NONE, ads.onLeftCanvas(FAKE_ACTIVITY, ref, leave(70)), "the watched video started the 3-minute gap")
+        assertEquals(blocked("too_soon"), events.last())
+    }
+
+    /** Ad-moments E9, E11, E6: no fill is logged; the last-moment check cancels; the gallery preloads under the new rules only. */
+    @Test
+    fun adMomentsNoFillTheLastMomentAndTheGalleryPreload() = runTest(UnconfinedTestDispatcher()) {
+        rules = AdRules.NEW
+        val m = monetization()
+        val gateway = FakeGateway()
+        val ads = Interstitials(m, gateway, { EncodeState.Idle }, analytics, log = {}, main = EmptyCoroutineContext, now = { 0L })
+
+        ads.onGallery()
+        assertEquals(1, gateway.preloads)
+        assertTrue(AdSlot.REWARDED_INTERSTITIAL in gateway.wanted)
+        ads.onCanvasOpened()
+        assertFalse(AdSlot.REWARDED_INTERSTITIAL in gateway.wanted, "nothing reloads during play")
+        ads.onGallery()
+
+        gateway.interstitialLoaded = false
+        assertEquals(ReturnAd.NONE, ads.onLeftCanvas(FAKE_ACTIVITY, ref, leave(90)))
+        assertEquals(blocked("not_loaded"), events.last())
+
+        gateway.interstitialLoaded = true
+        assertEquals(ReturnAd.NONE, ads.onLeftCanvas(FAKE_ACTIVITY, ref, leave(90), canShow = { false }), "the gallery is no longer on top")
+        assertEquals(blocked("cancelled"), events.last())
+        assertTrue(gateway.shown.isEmpty())
+
+        gateway.ready.value = setOf(AdSlot.REWARDED_INTERSTITIAL)
+        assertEquals(ReturnAd.INTRO, ads.onLeftCanvas(FAKE_ACTIVITY, ref, leave(90)))
+        entitlements.value = Entitlements(removeAds = true)
+        assertEquals(IntroOutcome.FAILED, ads.playIntro(FAKE_ACTIVITY), "bought Remove ads while the intro was up")
+        assertTrue(gateway.shown.isEmpty())
+        ads.onGallery()
+        assertEquals(2, gateway.preloads, "no preload for a player without ads")
+
+        entitlements.value = Entitlements.FREE
+        rules = AdRules.CLASSIC
+        ads.onGallery()
+        assertEquals(2, gateway.preloads, "no gallery preload under the classic rules")
+    }
+
+    /** Ad-moments C1: the catalog's rollback applies at the next check; a leave is then no ad moment, with no event. */
+    @Test
+    fun adMomentsTheRollbackRestoresTheClassicRules() = runTest(UnconfinedTestDispatcher()) {
+        rules = AdRules.NEW
+        val m = monetization()
+        val gateway = FakeGateway()
+        val ads = Interstitials(m, gateway, { EncodeState.Idle }, analytics, log = {}, main = EmptyCoroutineContext, now = { 0L })
+        gateway.ready.value = setOf(AdSlot.REWARDED_INTERSTITIAL)
+        assertEquals(ReturnAd.INTRO, ads.onLeftCanvas(FAKE_ACTIVITY, ref, leave(90)))
+        rules = AdRules.CLASSIC
+        assertEquals(IntroOutcome.FAILED, ads.playIntro(FAKE_ACTIVITY), "a rollback while the intro was up cancels its video")
+        assertTrue(gateway.shown.isEmpty())
+        gateway.ready.value = emptySet()
+        events.clear()
+        assertEquals(ReturnAd.NONE, ads.onLeftCanvas(FAKE_ACTIVITY, ref, leave(90)))
+        assertTrue(events.isEmpty(), "a leave is no ad moment under the classic rules")
+        assertEquals(ReturnAd.NONE, ads.onLeftFreshCompletion(FAKE_ACTIVITY, ref), "first session, under the classic caps")
+        assertEquals(
+            AnalyticsEvent("interstitial_blocked", mapOf("rule" to "first_session", "moment" to "fresh_completion", "rules" to "classic")),
+            events.last(),
+        )
+        events.clear()
+        ads.skippedFor(ref, AdMoment.LEAVE_FRESH_COMPLETION, "reminder_ask")
+        assertTrue(events.isEmpty(), "first session under the classic caps: the ask took nothing")
+        rules = AdRules.NEW
+        ads.skippedFor(ref, AdMoment.LEAVE_FRESH_COMPLETION, "reminder_ask")
+        assertEquals(blocked("reminder_ask", moment = "fresh_completion"), events.last(), "the new rules would have allowed it")
+    }
+
+    /** State-matrix cells (review): a fresh completion's last-moment cancel, its no-fill, and its intro cancelled. */
+    @Test
+    fun adMomentsAFreshCompletionsCancelNoFillAndIntroCancel() = runTest(UnconfinedTestDispatcher()) {
+        rules = AdRules.NEW
+        val m = monetization()
+        val gateway = FakeGateway()
+        val ads = Interstitials(m, gateway, { EncodeState.Idle }, analytics, log = {}, main = EmptyCoroutineContext, now = { 0L })
+
+        assertEquals(ReturnAd.NONE, ads.onLeftFreshCompletion(FAKE_ACTIVITY, ref, canShow = { false }))
+        assertEquals(blocked("cancelled", moment = "fresh_completion"), events.last())
+        gateway.interstitialLoaded = false
+        assertEquals(ReturnAd.NONE, ads.onLeftFreshCompletion(FAKE_ACTIVITY, ref))
+        assertEquals(blocked("not_loaded", moment = "fresh_completion"), events.last())
+
+        gateway.ready.value = setOf(AdSlot.REWARDED_INTERSTITIAL)
+        assertEquals(ReturnAd.INTRO, ads.onLeftFreshCompletion(FAKE_ACTIVITY, ref))
+        entitlements.value = Entitlements(removeAds = true)
+        assertEquals(IntroOutcome.FAILED, ads.playIntro(FAKE_ACTIVITY))
+        assertTrue(gateway.shown.isEmpty())
+        assertEquals(0, m.inventory.value.fills, "no reward for a video that never played")
     }
 
     private companion object {

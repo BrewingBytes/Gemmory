@@ -12,7 +12,8 @@ Gemmory turned real ads on in 1.0.5 (AdMob + Unity bidding) and earned €0.18 o
 (AppLovin, Liftoff, Mintegral, Pangle) failed at sign-up, so the lever left is how many ads a player chooses to
 watch. Today rewarded ads appear only when the player needs something (a locked picture, a photo canvas, colors,
 fills, a streak repair), and the one interstitial is capped so hard (after the 2nd finish, not in the first session,
-10 min apart, 4 a day, completion only) that a typical player sees 0-1 a day.
+10 min apart, 4 a day, completion only) that a typical player sees 0-1 a day. (Those caps are now the *classic* rules:
+[ad-moments.md](ad-moments.md) replaced them on 2026-12-05, and under its rules a skipped intro counts for its exit only.)
 
 ## Demand Evidence
 - Real, measured behavior: about 44 weekly active consented players (GA, 2026-11-26), 23 organic installs in 28

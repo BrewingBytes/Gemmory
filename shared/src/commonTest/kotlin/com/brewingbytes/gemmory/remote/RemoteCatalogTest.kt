@@ -2,6 +2,7 @@ package com.brewingbytes.gemmory.remote
 
 import com.brewingbytes.gemmory.converter.AspectRatio
 import com.brewingbytes.gemmory.converter.CanvasSize
+import com.brewingbytes.gemmory.policy.AdRules
 import com.brewingbytes.gemmory.remote.RemoteFixtures.KEY
 import com.brewingbytes.gemmory.remote.RemoteFixtures.catalogJson
 import com.brewingbytes.gemmory.remote.RemoteFixtures.grid
@@ -45,6 +46,19 @@ class RemoteCatalogTest {
         assertEquals(32, with("32").minAndroidVersionCode)
         assertEquals(pictures, with("32").pictures)
         for (bad in listOf("0", "-3", "\"32\"", "32.5", "99999999999")) assertNull(with(bad).minAndroidVersionCode, bad)
+    }
+
+    /** Ad-moments C1/E8: `"adRules": "classic"` is the rollback; absent or any other value means the new rules. */
+    @Test
+    fun theAdRulesSwitchIsReadAndAnythingElseMeansNew() {
+        assertEquals(AdRules.NEW, assertIs<CatalogCheck.Ok>(check(catalogJson(pictures))).catalog.adRules)
+        fun with(value: String): RemoteCatalog {
+            val bytes = catalogJson(pictures).decodeToString().replaceFirst("\"pictures\":", "\"adRules\": $value,\n  \"pictures\":").encodeToByteArray()
+            return assertIs<CatalogCheck.Ok>(check(bytes)).catalog
+        }
+        assertEquals(AdRules.CLASSIC, with("\"classic\"").adRules)
+        assertEquals(pictures, with("\"classic\"").pictures)
+        for (other in listOf("\"new\"", "\"CLASSIC\"", "1", "true", "null", "{}")) assertEquals(AdRules.NEW, with(other).adRules, other)
     }
 
     @Test

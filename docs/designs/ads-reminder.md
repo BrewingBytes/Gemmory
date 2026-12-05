@@ -39,9 +39,10 @@ remove ads" row inside the VIP paywall, so players who don't want a subscription
 1. The lever is reach, not price: people do buy, but Remove ads is invisible.
 2. The sheet shows only right after a pop-up ad (interstitial or rewarded interstitial) closes, so only Free players
    see it. Never on the canvas.
-3. At most once a day, after any pop-up ad (founder: no separate first-session rule). Pop-up ads never play in the
-   first session today (`AdPolicy` FIRST_SESSION), so in practice it can't show there either. "Not now" closes it
-   with nothing more that day. No timers or loss copy.
+3. At most once a day, after any pop-up ad (founder: no separate first-session rule). Since ad-moments (C6,
+   2026-12-05) pop-up ads may play in the first session and when leaving a canvas, and the sheet follows them there
+   too (under the classic rules they never play in the first session). "Not now" closes it with nothing more that
+   day. No timers or loss copy.
 4. Two clear choices, each saying what it removes: VIP = no ads at all, plus the tools → the paywall. Remove ads = pop-up
    ads stop, videos you choose stay → Play's one-time purchase directly (`billing.buy(activity, "remove_ads")`),
    not through the paywall.

@@ -18,9 +18,44 @@ enum class AdMoment {
 
     PLAY_CANVAS,
     SHARE,
+
+    /** Back from an unfinished canvas onto the gallery (ad-moments F2): a break, never during play. New rules only. */
+    LEAVE_CANVAS,
 }
 
-/** Why an interstitial may not show. Rule order is the order checked. */
+/**
+ * Which interstitial rules apply (ad-moments C1, eng E1/E8). [NEW] is the default; [CLASSIC] is the rule set before
+ * ad-moments, chosen by the signed catalog's `"adRules": "classic"` to roll back without a release.
+ */
+enum class AdRules { NEW, CLASSIC }
+
+/**
+ * What the canvas knew when the player left it with Back (eng E4): [placed] of [total] gems, [placedThisVisit] since it
+ * opened. Read before the session closes, so the shell never reads a closed canvas.
+ */
+data class CanvasLeave(val placed: Int, val total: Int, val placedThisVisit: Int, val width: Int = 0, val height: Int = 0) {
+    /** Some gems placed, not all: a finished canvas belongs to the completion screen. */
+    val unfinished: Boolean get() = placed in 1 until total
+
+    /** At least half placed (ad-moments F2). */
+    val halfDone: Boolean get() = total > 0 && placed * 2 >= total
+
+    /** `canvas_left`'s bucket (eng E5): 0, 1_24, 25_49, 50_74, 75_99. Null for a finished canvas. */
+    val bucket: String?
+        get() {
+            if (total <= 0 || placed >= total) return null
+            if (placed <= 0) return "0"
+            val percent = placed.toLong() * 100 / total
+            return when {
+                percent < 25 -> "1_24"
+                percent < 50 -> "25_49"
+                percent < 75 -> "50_74"
+                else -> "75_99"
+            }
+        }
+}
+
+/** Why an interstitial may not show. Each rule set checks in its own order: see `newBlock` and `classicBlock`. */
 enum class AdBlock {
     WRONG_MOMENT,
     ADS_REMOVED,
@@ -33,17 +68,25 @@ enum class AdBlock {
     DAILY_CAP,
     TOO_SOON,
     AFTER_REWARDED,
+
+    /** Leaving a canvas with no gem placed since it opened (ad-moments C5 guard, eng E3). */
+    NO_GEM,
+
+    /** Leaving a canvas under half done (ad-moments F2). */
+    BELOW_HALF,
 }
 
 /**
  * [sharing]: an encode or the share flow is still running for the picture, so the ad would land during share.
  * [bonusWatched]: the completion bonus (1.0.7) was watched on the completion screen being left.
+ * [leave]: for [AdMoment.LEAVE_CANVAS], what the canvas knew when it was left.
  */
 data class InterstitialContext(
     val moment: AdMoment,
     val entitlements: Entitlements,
     val sharing: Boolean = false,
     val bonusWatched: Boolean = false,
+    val leave: CanvasLeave? = null,
 )
 
 /**
@@ -61,13 +104,23 @@ data class AdPolicyState(
 )
 
 /**
- * The interstitial cap (design doc, Ad rules R3-9; CEO D6; eng E5, D6): only when leaving the completion screen of a
- * picture just finished, never before or during share; never in the first session, which ends on the first
- * foreground after ≥ 30 min in the background or on a later cold start; never before the 2nd finished picture; at
- * least 10 min apart and at most 4 a local day; never within 2 min of a rewarded ad; never for VIP or remove-ads.
- * Not thread-safe: one caller at a time.
+ * The interstitial rules. [AdRules.NEW] (ad-moments C5): when leaving the completion screen of a picture just finished,
+ * or Back from a canvas at least half done with a gem placed on that visit; never before or during share; at least
+ * 3 min apart; never within 2 min of a rewarded ad; never for VIP or remove-ads.
+ *
+ * [AdRules.CLASSIC] (design doc, Ad rules R3-9; CEO D6; eng E5, D6), the rollback: only when leaving a fresh
+ * completion; never in the first session, which ends on the first foreground after ≥ 30 min in the background or on a
+ * later cold start; never before the 2nd finished picture; at least 10 min apart and at most 4 a local day; never
+ * within 2 min of a rewarded ad; never for VIP or remove-ads.
+ *
+ * Both rule sets keep the same state current (eng E2), so a switch either way applies at once. Not thread-safe: one
+ * caller at a time.
  */
-class AdPolicy(private val clock: DayClock, private val store: StateStore<AdPolicyState>) {
+class AdPolicy(
+    private val clock: DayClock,
+    private val store: StateStore<AdPolicyState>,
+    private val rules: () -> AdRules = { AdRules.NEW },
+) {
     private var state: AdPolicyState = store.load() ?: AdPolicyState()
 
     /** In memory only: a process killed in the background comes back as a cold start, which ends the session anyway. */
@@ -122,6 +175,29 @@ class AdPolicy(private val clock: DayClock, private val store: StateStore<AdPoli
     /** Null when an interstitial may show now, else the first rule that blocks it. */
     fun blockFor(ctx: InterstitialContext): AdBlock? {
         normalizeMovedClock()
+        return if (rules() == AdRules.NEW) newBlock(ctx) else classicBlock(ctx)
+    }
+
+    private fun newBlock(ctx: InterstitialContext): AdBlock? {
+        val now = clock.nowMillis()
+        val s = state
+        // A canvas leave without its CanvasLeave can't be judged: treated as the wrong moment.
+        val leave = ctx.leave.takeIf { ctx.moment == AdMoment.LEAVE_CANVAS }
+        return when {
+            ctx.moment != AdMoment.LEAVE_FRESH_COMPLETION && ctx.moment != AdMoment.LEAVE_CANVAS -> AdBlock.WRONG_MOMENT
+            ctx.entitlements.adsRemoved -> AdBlock.ADS_REMOVED
+            ctx.sharing -> AdBlock.SHARING
+            ctx.bonusWatched -> AdBlock.BONUS_WATCHED
+            ctx.moment == AdMoment.LEAVE_CANVAS && (leave == null || !leave.unfinished) -> AdBlock.WRONG_MOMENT
+            leave != null && leave.placedThisVisit <= 0 -> AdBlock.NO_GEM
+            leave != null && !leave.halfDone -> AdBlock.BELOW_HALF
+            s.lastInterstitialAt != null && now - s.lastInterstitialAt < NEW_MIN_GAP_MS -> AdBlock.TOO_SOON
+            s.lastRewardedAt != null && now - s.lastRewardedAt < REWARDED_QUIET_MS -> AdBlock.AFTER_REWARDED
+            else -> null
+        }
+    }
+
+    private fun classicBlock(ctx: InterstitialContext): AdBlock? {
         val now = clock.nowMillis()
         val s = state
         return when {
@@ -161,6 +237,9 @@ class AdPolicy(private val clock: DayClock, private val store: StateStore<AdPoli
         const val MIN_GAP_MS = 10 * 60_000L
         const val MAX_PER_DAY = 4
         const val REWARDED_QUIET_MS = 2 * 60_000L
+
+        /** The new rules' gap between two pop-up ads (ad-moments C5, founder D6: AdMob's repeated-interstitial rule). */
+        const val NEW_MIN_GAP_MS = 3 * 60_000L
     }
 }
 
