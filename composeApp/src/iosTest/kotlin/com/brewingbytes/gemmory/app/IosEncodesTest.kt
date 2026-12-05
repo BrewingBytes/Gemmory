@@ -19,6 +19,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
@@ -59,15 +60,17 @@ class IosEncodesTest {
         cells = IntArray(12) { it % 2 },
     )
 
+    /** Called from the encodes' threads while the test reads it, so the calls are an immutable list swapped whole. */
     private class Shell : BackgroundEncodes {
-        val calls = mutableListOf<String>()
-        var expire: (() -> Unit)? = null
-        var cancel: (() -> Unit)? = null
+        private val log = MutableStateFlow(emptyList<String>())
+        val calls: List<String> get() = log.value
+        @Volatile var expire: (() -> Unit)? = null
+        @Volatile var cancel: (() -> Unit)? = null
 
         override fun continuesInBackground() = true
 
         override fun began(title: String, subtitle: String, onExpired: () -> Unit, onCancelled: () -> Unit) {
-            calls += "began $title / $subtitle"
+            log.update { it + "began $title / $subtitle" }
             expire = onExpired
             cancel = onCancelled
         }
@@ -75,7 +78,7 @@ class IosEncodesTest {
         override fun progress(fraction: Double) = Unit
 
         override fun ended(finished: Boolean) {
-            calls += "ended $finished"
+            log.update { it + "ended $finished" }
         }
     }
 
