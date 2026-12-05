@@ -31,6 +31,9 @@ interface ShellUi {
     @Composable
     fun rememberFinishedShare(): FinishedShare
 
+    /** How this platform's encodes meet the background (design D4): the words of the sheet and the notice. */
+    val encodeCopy: EncodeCopy get() = EncodeCopy.ANDROID
+
     /** Haptics and sounds for one screen, following the Settings toggles; released when the screen leaves. */
     @Composable
     fun rememberFeedback(): ScreenFeedback
@@ -77,6 +80,25 @@ interface ScreenFeedback {
 fun interface FinishedShare {
     /** Hands [result], a [EncodeState.Video] or an [EncodeState.Picture] of [finished], to the share sheet. */
     fun open(finished: Finished, result: EncodeState)
+}
+
+/**
+ * The time-lapse copy that depends on what the platform does with an encode in the background (design D4). Android
+ * keeps encoding while the process lives, and a finished video opens the share sheet once the app is in front. iOS
+ * stops the encode in the background (unless iOS 26 lets it continue with the GPU), and a video that finished while
+ * the app was away waits for a tap on "Share video".
+ */
+data class EncodeCopy(
+    /** The progress sheet's line under "Making your video". */
+    val makingLine: String,
+    /** The completion's line under Share when the last encode was stopped. */
+    val stoppedNotice: String,
+    /** A video finished while the app was in the background shows "Your video is ready" instead of the share sheet. */
+    val readyOnReturn: Boolean,
+) {
+    companion object {
+        val ANDROID = EncodeCopy(makingLine = "share_making_line", stoppedNotice = "completion_killed", readyOnReturn = false)
+    }
 }
 
 /** The old canvas renderer behind [ShellUi.rememberLegacyCanvas] (R10-8): draws the open canvas as it did before T62. */

@@ -415,6 +415,7 @@
     <string name="play_time_minutes">%1$d perc</string>
     <string name="play_time_hours">%1$d óra %2$d perc</string>
     <string name="completion_killed">A videó leállt, amikor az alkalmazás bezárult. Koppints a Megosztásra az újrapróbáláshoz.</string>
+    <string name="completion_stopped_background">A videó leállt, amíg a Gemmory a háttérben volt. Koppints a Megosztásra az újrapróbáláshoz.</string>
     <string name="completion_play_again">Újra játszom</string>
     <string name="completion_picture">Kész kép</string>
     <string name="where_found_question">Hol találtad a Gemmoryt?</string>
@@ -446,6 +447,10 @@
     <string name="shared_mystery">egy rejtélyes kép</string>
     <string name="share_making">Készül a videód</string>
     <string name="share_making_line">Néhány másodpercnyi csillogás. Tartsd nyitva az alkalmazást.</string>
+    <string name="share_keep_open">Tartsd nyitva a Gemmoryt, amíg elkészül.</string>
+    <string name="share_ready">Elkészült a videód</string>
+    <string name="share_video">Videó megosztása</string>
+    <string name="photos_add_usage">Mentsd a Gemmory-videóidat és -képeidet a Fotókba.</string>
     <string name="share_picture_title">Inkább egy kép</string>
     <string name="share_picture_progress">Ez a telefon nem támogatja a videót, ezért itt egy kép a haladásodról.</string>
     <string name="share_picture_before_after">Ez a telefon nem támogatja a videót, ezért itt egy előtte/utána kép.</string>

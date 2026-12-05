@@ -78,6 +78,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.brewingbytes.gemmory.game.FinishCelebration
 import com.brewingbytes.gemmory.policy.WhereFoundAnswer
 import com.brewingbytes.gemmory.share.ShareSheet
+import com.brewingbytes.gemmory.share.shareAnchor
 import com.brewingbytes.gemmory.storage.CanvasRef
 import com.brewingbytes.gemmory.timelapse.EncodeState
 import com.brewingbytes.gemmory.ui.ConfirmSheet
@@ -148,11 +149,22 @@ fun CompletionScreen(
     val encode by remember(ref) { vm.encodeState(ref) }.collectAsStateWithLifecycle()
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     // A finished video goes to the share sheet once the app is in front again (it may have finished in the background)
-    // and the canvas is loaded (a recreated activity loads it again).
+    // and the canvas is loaded (a recreated activity loads it again). On iOS one that finished while the app was away
+    // waits for "Share video" instead (design D4).
     val loaded = vm.finished?.ref == ref
+    val encodeCopy = shell.encodeCopy
+    var ready by remember(ref) { mutableStateOf(false) }
     LaunchedEffect(encode, loaded) {
-        val video = encode as? EncodeState.Video ?: return@LaunchedEffect
+        val video = encode as? EncodeState.Video
+        if (video == null) {
+            ready = false
+            return@LaunchedEffect
+        }
         if (!loaded) return@LaunchedEffect
+        if (encodeCopy.readyOnReturn && !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+            ready = true
+            return@LaunchedEffect
+        }
         lifecycle.currentStateFlow.first { it.isAtLeast(Lifecycle.State.RESUMED) }
         val finished = vm.finished?.takeIf { it.ref == ref } ?: return@LaunchedEffect
         shareSheet.open(finished, video)
@@ -222,11 +234,12 @@ fun CompletionScreen(
                             onClick = { vm.share(ref) },
                             enabled = finished != null,
                             held = encode is EncodeState.Running,
-                            modifier = Modifier.fillMaxWidth().testTag(SHARE_TAG),
+                            // Design D5: the iPad share sheet opens as a popover on this button.
+                            modifier = Modifier.fillMaxWidth().testTag(SHARE_TAG).shareAnchor(),
                         )
                         if (vm.killedNotice) {
                             Text(
-                                words.text("completion_killed"),
+                                words.text(encodeCopy.stoppedNotice),
                                 style = GemType.label,
                                 color = GemColors.TextMuted,
                                 modifier = Modifier.padding(top = 4.dp).testTag("share-killed"),
@@ -297,6 +310,13 @@ fun CompletionScreen(
         },
         onClose = { vm.shareHandled(ref) },
         returnFocusTo = SHARE_TAG,
+        makingLine = encodeCopy.makingLine,
+        ready = ready,
+        onShareVideo = {
+            val video = encode as? EncodeState.Video
+            if (video != null && finished != null) shareSheet.open(finished, video)
+            vm.shareHandled(ref)
+        },
     )
     if (confirmPlayAgain) {
         ConfirmSheet(

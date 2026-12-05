@@ -13,6 +13,10 @@ import kotlin.math.roundToInt
  * picture, the icon, the name, the tagline and the badge, centered as one block. VIP has neither ([branded] false):
  * the picture area is then the whole frame.
  *
+ * Without the store [badge] (iOS until the App Store badge in Stage 5, CEO D13 and design F10) the row's text stays where
+ * it is and the end card's block, picture to tagline, is centered again; each badge rect is then an empty one under the
+ * tagline, so the card's layer still ends below its descenders.
+ *
  * The founder clips (T47) have their own feed-safe frame, [ClipLayout] (#144).
  */
 data class ShareLayout(
@@ -80,11 +84,14 @@ data class ShareLayout(
         const val CARD_BADGE_WIDTH = 520
         const val CARD_SLIDE = 30
 
+        /** Room under the card's tagline baseline (44px Figtree) when no badge follows it: its descenders and shadow. */
+        const val CARD_TAGLINE_DESCENT = 24
+
         /** Google's badge file is 646×250, its clear space included; it's drawn at that ratio. */
         const val BADGE_FILE_WIDTH = 646
         const val BADGE_FILE_HEIGHT = 250
 
-        fun of(frameWidth: Int, frameHeight: Int, gridWidth: Int, gridHeight: Int, branded: Boolean): ShareLayout {
+        fun of(frameWidth: Int, frameHeight: Int, gridWidth: Int, gridHeight: Int, branded: Boolean, badge: Boolean = true): ShareLayout {
             val s = frameWidth / 1080f
             fun px(at1080: Int): Int = (at1080 * s).roundToInt()
             val areaBottom = if (branded) frameHeight - px(ROW) else frameHeight
@@ -94,8 +101,8 @@ data class ShareLayout(
                 fadeTop = areaBottom - px(FADE),
                 textLeft = px(MARGIN),
                 appBaseline = areaBottom - px(APP_BASELINE),
-                row = if (branded) row(frameWidth, frameHeight, ::px) else null,
-                card = if (branded) card(frameWidth, frameHeight, gridWidth, gridHeight, ::px) else null,
+                row = if (branded) row(frameWidth, frameHeight, badge, ::px) else null,
+                card = if (branded) card(frameWidth, frameHeight, gridWidth, gridHeight, badge, ::px) else null,
             )
         }
 
@@ -113,7 +120,7 @@ data class ShareLayout(
             return BoardRect(left, 0, left + width, (width.toLong() * gridHeight / gridWidth).toInt())
         }
 
-        private fun row(frameWidth: Int, frameHeight: Int, px: (Int) -> Int): Row {
+        private fun row(frameWidth: Int, frameHeight: Int, badge: Boolean, px: (Int) -> Int): Row {
             val top = frameHeight - px(ROW)
             val iconLeft = px(MARGIN)
             val iconTop = top + px(ROW_ICON_TOP)
@@ -126,11 +133,15 @@ data class ShareLayout(
                 textLeft = px(ROW_TEXT_LEFT),
                 nameBaseline = top + px(ROW_NAME_BASELINE),
                 taglineBaseline = top + px(ROW_TAGLINE_BASELINE),
-                badge = BoardRect(badgeRight - px(ROW_BADGE_WIDTH), badgeTop, badgeRight, badgeTop + badgeHeight(px(ROW_BADGE_WIDTH))),
+                badge = if (badge) {
+                    BoardRect(badgeRight - px(ROW_BADGE_WIDTH), badgeTop, badgeRight, badgeTop + badgeHeight(px(ROW_BADGE_WIDTH)))
+                } else {
+                    BoardRect(badgeRight, badgeTop, badgeRight, badgeTop)
+                },
             )
         }
 
-        private fun card(frameWidth: Int, frameHeight: Int, gridWidth: Int, gridHeight: Int, px: (Int) -> Int): Card {
+        private fun card(frameWidth: Int, frameHeight: Int, gridWidth: Int, gridHeight: Int, badge: Boolean, px: (Int) -> Int): Card {
             // The picture fits a 760px square: 760 wide for a landscape or square picture, 760 tall for a tall one.
             val box = px(CARD_BOX)
             val (w, h) = if (gridWidth >= gridHeight) {
@@ -138,15 +149,17 @@ data class ShareLayout(
             } else {
                 (box.toLong() * gridWidth / gridHeight).toInt() to box
             }
-            val badgeWidth = px(CARD_BADGE_WIDTH)
-            val badgeH = badgeHeight(badgeWidth)
-            val block = h + px(CARD_ICON_GAP) + px(CARD_ICON) + px(CARD_NAME_BASELINE) + px(CARD_BADGE_TOP) + badgeH
+            val badgeWidth = if (badge) px(CARD_BADGE_WIDTH) else 0
+            val badgeH = if (badge) badgeHeight(badgeWidth) else 0
+            // Without the badge the block ends under the tagline: an empty badge rect sits there.
+            val afterName = if (badge) px(CARD_BADGE_TOP) + badgeH else px(CARD_TAGLINE_BASELINE) + px(CARD_TAGLINE_DESCENT)
+            val block = h + px(CARD_ICON_GAP) + px(CARD_ICON) + px(CARD_NAME_BASELINE) + afterName
             val top = (frameHeight - block) / 2
             val pictureLeft = (frameWidth - w) / 2
             val iconTop = top + h + px(CARD_ICON_GAP)
             val iconLeft = (frameWidth - px(CARD_ICON)) / 2
             val nameBaseline = iconTop + px(CARD_ICON) + px(CARD_NAME_BASELINE)
-            val badgeTop = nameBaseline + px(CARD_BADGE_TOP)
+            val badgeTop = nameBaseline + if (badge) px(CARD_BADGE_TOP) else afterName
             val badgeLeft = (frameWidth - badgeWidth) / 2
             return Card(
                 picture = BoardRect(pictureLeft, top, pictureLeft + w, top + h),

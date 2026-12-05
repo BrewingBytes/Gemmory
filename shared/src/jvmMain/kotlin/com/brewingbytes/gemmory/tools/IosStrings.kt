@@ -12,6 +12,8 @@ object IosStrings {
     /** Info.plist key → the string that fills it, in every language. */
     val INFO_PLIST: Map<String, Entry> = mapOf(
         "CFBundleDisplayName" to Entry("app_name", "The app's name under its icon on the Home Screen."),
+        // Design D5: add-only, asked by iOS the first time the player picks Save Video in the share sheet.
+        "NSPhotoLibraryAddUsageDescription" to Entry("photos_add_usage", "Why Gemmory adds to Photos: the share sheet's Save Video and Save Image."),
     )
 
     class Entry(val name: String, val comment: String)

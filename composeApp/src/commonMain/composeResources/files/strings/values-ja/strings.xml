@@ -379,6 +379,7 @@
     <string name="play_time_minutes">%1$d分</string>
     <string name="play_time_hours">%1$d時間%2$d分</string>
     <string name="completion_killed">アプリが閉じたため動画が止まりました。シェアをタップしてもう一度お試しください。</string>
+    <string name="completion_stopped_background">Gemmoryがバックグラウンドにある間に動画が止まりました。シェアをタップしてもう一度お試しください。</string>
     <string name="completion_play_again">もう一度遊ぶ</string>
     <string name="completion_picture">完成した絵</string>
     <string name="where_found_question">Gemmoryをどこで知りましたか？</string>
@@ -408,6 +409,10 @@
     <string name="shared_mystery">ミステリー絵</string>
     <string name="share_making">動画を作成中</string>
     <string name="share_making_line">きらめきは数秒で完成。アプリを開いたままにしてください。</string>
+    <string name="share_keep_open">完成するまでGemmoryを開いたままにしてください。</string>
+    <string name="share_ready">動画ができました</string>
+    <string name="share_video">動画をシェア</string>
+    <string name="photos_add_usage">Gemmoryの動画と画像を写真に保存します。</string>
     <string name="share_picture_title">代わりに画像をどうぞ</string>
     <string name="share_picture_progress">このスマホは動画に対応していないため、途中経過の画像をお送りします。</string>
     <string name="share_picture_before_after">このスマホは動画に対応していないため、ビフォー・アフターの画像をお送りします。</string>

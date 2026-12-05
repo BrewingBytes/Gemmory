@@ -415,6 +415,7 @@
     <string name="play_time_minutes">%1$d мин</string>
     <string name="play_time_hours">%1$d ч %2$d мин</string>
     <string name="completion_killed">Видеото спря, когато приложението се затвори. Докосни Сподели, за да опиташ отново.</string>
+    <string name="completion_stopped_background">Видеото спря, докато Gemmory беше във фонов режим. Докосни Сподели, за да опиташ отново.</string>
     <string name="completion_play_again">Играй отново</string>
     <string name="completion_picture">Завършена картина</string>
     <string name="where_found_question">Къде намери Gemmory?</string>
@@ -446,6 +447,10 @@
     <string name="shared_mystery">картина изненада</string>
     <string name="share_making">Видеото ти се прави</string>
     <string name="share_making_line">Няколко секунди блясък. Не затваряй приложението.</string>
+    <string name="share_keep_open">Не затваряй Gemmory, докато не е готово.</string>
+    <string name="share_ready">Видеото ти е готово</string>
+    <string name="share_video">Сподели видеото</string>
+    <string name="photos_add_usage">Запазвай видеата и картините си от Gemmory в Снимки.</string>
     <string name="share_picture_title">Ето вместо това изображение</string>
     <string name="share_picture_progress">Този телефон не поддържа видео, затова ето изображение на напредъка ти.</string>
     <string name="share_picture_before_after">Този телефон не поддържа видео, затова ето изображение преди/след.</string>

@@ -1,5 +1,6 @@
 package com.brewingbytes.gemmory.app
 
+import androidx.compose.ui.graphics.ImageBitmap
 import com.brewingbytes.gemmory.ads.AdsOffAccess
 import com.brewingbytes.gemmory.ads.PlayerAccess
 import com.brewingbytes.gemmory.bundled.TodaysPicks
@@ -10,13 +11,16 @@ import com.brewingbytes.gemmory.compose.res.Res
 import com.brewingbytes.gemmory.copy.Words
 import com.brewingbytes.gemmory.photo.FaceFinder
 import com.brewingbytes.gemmory.photo.IosPhotoDecoder
-import com.brewingbytes.gemmory.photo.VisionFaceFinder
 import com.brewingbytes.gemmory.photo.PhotoDecoder
+import com.brewingbytes.gemmory.photo.VisionFaceFinder
 import com.brewingbytes.gemmory.play.CanvasStore
 import com.brewingbytes.gemmory.play.PlayHooks
 import com.brewingbytes.gemmory.policy.DayClock
 import com.brewingbytes.gemmory.remote.RemoteShelf
+import com.brewingbytes.gemmory.render.decodeImage
+import com.brewingbytes.gemmory.share.EncodeCanceller
 import com.brewingbytes.gemmory.share.ProgressShareSession
+import com.brewingbytes.gemmory.storage.CanvasRef
 import com.brewingbytes.gemmory.storage.DefaultsStore
 import com.brewingbytes.gemmory.storage.FileStore
 import com.brewingbytes.gemmory.storage.IosFileStore
@@ -28,6 +32,11 @@ import com.brewingbytes.gemmory.storage.toByteArray
 import com.brewingbytes.gemmory.streak.StreakSource
 import com.brewingbytes.gemmory.telemetry.Analytics
 import com.brewingbytes.gemmory.telemetry.NonFatalReporter
+import com.brewingbytes.gemmory.timelapse.EncodeManager
+import com.brewingbytes.gemmory.timelapse.IosArtAssets
+import com.brewingbytes.gemmory.timelapse.IosVideoEncoder
+import com.brewingbytes.gemmory.timelapse.NsEncodeFiles
+import kotlin.time.Clock
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -39,12 +48,11 @@ import platform.Foundation.NSBundle
 import platform.Foundation.NSCachesDirectory
 import platform.Foundation.NSData
 import platform.Foundation.NSFileManager
-import platform.Foundation.NSTemporaryDirectory
 import platform.Foundation.NSSearchPathForDirectoriesInDomains
+import platform.Foundation.NSTemporaryDirectory
 import platform.Foundation.NSURL
 import platform.Foundation.NSUserDomainMask
 import platform.Foundation.dataWithContentsOfURL
-import kotlin.time.Clock
 
 /**
  * The iOS shell's [PlatformServices] (iOS Stage 2, eng D6), built once per process by `MainViewController`. Files live
@@ -53,7 +61,7 @@ import kotlin.time.Clock
  * whose stage hasn't come are the ones in `NotYetOnIos.kt`.
  */
 @OptIn(ExperimentalForeignApi::class)
-class IosServices(cipher: PhotoCipher) : PlatformServices {
+class IosServices(cipher: PhotoCipher, private val background: BackgroundEncodes = NoBackgroundEncodes) : PlatformServices {
     private val stores = mutableMapOf<String, KeyValueStore>()
 
     override fun keyValue(name: String): KeyValueStore {
@@ -74,8 +82,10 @@ class IosServices(cipher: PhotoCipher) : PlatformServices {
 
     override val files: FileStore = sealedFiles
 
+    val cachesDir = directory(NSCachesDirectory)
+
     /** Caches is never backed up, and iOS may clear it when space runs low (the photo flow's draft lives here). */
-    override val cache: FileStore = IosFileStore(directory(NSCachesDirectory))
+    override val cache: FileStore = IosFileStore(cachesDir)
 
     /**
      * The launch sweep (eng D11), before anything lists the canvases: photo canvases this phone can't open (copied
@@ -86,6 +96,7 @@ class IosServices(cipher: PhotoCipher) : PlatformServices {
         // Counted, never named: a canvas id carries no photo, but one non-fatal per launch is enough to see it happen.
         if (unreadable.isNotEmpty()) reporter.report(IllegalStateException("deleted ${unreadable.size} photo canvases sealed to another phone"))
         cache.deleteRecursive(TIMELAPSE_CACHE)
+        IosShareSheet.FOLDERS.forEach(cache::deleteRecursive)
         val tmp = NSTemporaryDirectory()
         NSFileManager.defaultManager.contentsOfDirectoryAtPath(tmp, error = null).orEmpty().forEach {
             NSFileManager.defaultManager.removeItemAtPath(tmp + it as String, error = null)
@@ -118,7 +129,12 @@ class IosServices(cipher: PhotoCipher) : PlatformServices {
         scope = appScope,
         writer = Dispatchers.IO.limitedParallelism(1),
         bundledGrid = { picture -> resource("files/${picture.asset}") },
-        encodes = NoTimelapses,
+        // The store calls the encodes (Start over, Delete, a placement), which are made after it from the store.
+        encodes = object : EncodeCanceller {
+            override suspend fun cancelAndClear(ref: CanvasRef) = encodes.cancelAndClear(ref)
+
+            override fun onPlaced(ref: CanvasRef) = encodes.onPlaced(ref)
+        },
         reporter = reporter,
         analytics = analytics,
         dayClock = dayClock,
@@ -148,15 +164,44 @@ class IosServices(cipher: PhotoCipher) : PlatformServices {
 
     override val play: PlayHooks = NoPlayHooks
 
-    override val timelapses: TimelapseShares = NoTimelapses
+    /**
+     * The time-lapses (Stage 2, T65): the shared `EncodeManager` in `Caches/timelapse`, frames drawn by the shared
+     * `FrameArt` and composited by Skia into AVAssetWriter ([IosVideoEncoder]), the background around them in Swift.
+     */
+    val encodes = IosEncodes(
+        manager = EncodeManager(
+            files = NsEncodeFiles(cachesDir),
+            scope = appScope,
+            backend = { request, partialOf -> IosVideoEncoder(request, partialOf, ::artAssets, cachesDir) },
+            canvasExists = { ref -> store.repository.exists(ref) },
+            reporter = reporter,
+            analytics = analytics,
+            language = { shown.tag },
+        ),
+        background = background,
+        sourceOf = { ref ->
+            val repository = store.repository
+            if (repository.hasSource(ref)) ({ files.read(repository.sourcePath(ref)) }) else null
+        },
+        scope = appScope,
+        title = { shown.text("share_making") },
+    )
+
+    private val appIcon: ImageBitmap? by lazy { runCatching { decodeImage(resource("files/share/app_icon.png")) }.getOrNull() }
+
+    /** The frame's faces, words and icon in the app's language, made per encode attempt. */
+    private fun artAssets() = IosArtAssets(shown) { appIcon }
+
+    override val timelapses: TimelapseShares = encodes
 
     override val completion: CompletionHooks = NoCompletionHooks
 
-    override fun progressSharing(): ProgressShareSession = NoProgressShare
+    override fun progressSharing(): ProgressShareSession =
+        IosProgressSharing(encodes, vip = { access.entitlements.value.vip }, analytics = analytics)
 
     private companion object {
-        /** Exported MP4s and feed cuts under Caches (Stage 2, the encoder PR), swept at launch like Android's cacheDir. */
-        const val TIMELAPSE_CACHE = "timelapse"
+        /** Exported MP4s and feed cuts under Caches ([EncodeManager.DIR]), swept at launch like Android's cacheDir. */
+        const val TIMELAPSE_CACHE = EncodeManager.DIR
 
         fun directory(which: ULong): String =
             NSSearchPathForDirectoriesInDomains(which, NSUserDomainMask, true).first() as String

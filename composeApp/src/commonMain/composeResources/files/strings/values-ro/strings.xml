@@ -451,6 +451,7 @@
     <string name="play_time_minutes">%1$d min</string>
     <string name="play_time_hours">%1$d h %2$d min</string>
     <string name="completion_killed">Videoclipul s-a oprit când s-a închis aplicația. Atinge Distribuie ca să încerci din nou.</string>
+    <string name="completion_stopped_background">Videoclipul s-a oprit cât timp Gemmory era în fundal. Atinge Distribuie ca să încerci din nou.</string>
     <string name="completion_play_again">Joacă din nou</string>
     <string name="completion_picture">Tablou terminat</string>
     <string name="where_found_question">Unde ai găsit Gemmory?</string>
@@ -484,6 +485,10 @@
     <string name="shared_mystery">un tablou-surpriză</string>
     <string name="share_making">Îți facem videoclipul</string>
     <string name="share_making_line">Câteva secunde de sclipire. Ține aplicația deschisă.</string>
+    <string name="share_keep_open">Nu închide Gemmory până e gata.</string>
+    <string name="share_ready">Videoclipul tău e gata</string>
+    <string name="share_video">Distribuie videoclipul</string>
+    <string name="photos_add_usage">Salvează videoclipurile și imaginile Gemmory în Poze.</string>
     <string name="share_picture_title">Uite o imagine în schimb</string>
     <string name="share_picture_progress">Telefonul ăsta nu suportă video, așa că uite o imagine cu progresul tău.</string>
     <string name="share_picture_before_after">Telefonul ăsta nu suportă video, așa că uite o imagine înainte/după.</string>

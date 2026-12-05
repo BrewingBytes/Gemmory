@@ -123,11 +123,12 @@ class IosPhotoPicker(private val host: () -> UIViewController?) : PhotoPicking {
 
 /**
  * `-photo-fixture` (UI tests only): PHPicker runs outside the app, so the screenshot test can't pick from it. This
- * stands in for a photo that takes [delayMs] to arrive: "Getting your photo…" shows meanwhile, then a drawn 4:3 photo
+ * stands in for a photo that takes [delayMs] to arrive (8 s: long enough for a slow CI iPad to screenshot the
+ * state and tap Cancel before it lands): "Getting your photo…" shows meanwhile, then a drawn 4:3 photo
  * goes through the real decoder, crop, face check and converter.
  */
 @OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
-class FixturePhotoPicker(private val delayMs: Long = 3_000) : PhotoPicking {
+class FixturePhotoPicker(private val delayMs: Long = 8_000) : PhotoPicking {
     private var generation = 0
 
     override fun pick(onFetching: () -> Unit, onPicked: (String) -> Unit, onUnavailable: () -> Unit) {

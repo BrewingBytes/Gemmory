@@ -39,6 +39,15 @@
 	<!-- ProMotion: lets the canvas run at 120 Hz on iPhone (eng D12). -->
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
+	<!-- Design D5: Save Video / Save Image in the share sheet only add to Photos (the text is InfoPlist.xcstrings'). -->
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Save your Gemmory videos and pictures to Photos.</string>
+	<!-- Design D4 (iOS 26): a time-lapse started by Share keeps going in the background as a continued processing
+	     task, one identifier per encode under this prefix. -->
+	<key>BGTaskSchedulerPermittedIdentifiers</key>
+	<array>
+		<string>$(PRODUCT_BUNDLE_IDENTIFIER).encode.*</string>
+	</array>
 	<key>UILaunchScreen</key>
 	<dict/>
 	<key>UIApplicationSceneManifest</key>

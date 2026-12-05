@@ -415,6 +415,7 @@
     <string name="play_time_minutes">%1$d dk</string>
     <string name="play_time_hours">%1$d sa %2$d dk</string>
     <string name="completion_killed">Uygulama kapanınca video durdu. Tekrar denemek için Paylaş\'a dokun.</string>
+    <string name="completion_stopped_background">Gemmory arka plandayken video durdu. Tekrar denemek için Paylaş\'a dokun.</string>
     <string name="completion_play_again">Tekrar oyna</string>
     <string name="completion_picture">Bitmiş tablo</string>
     <string name="where_found_question">Gemmory’yi nerede buldun?</string>
@@ -446,6 +447,10 @@
     <string name="shared_mystery">gizemli bir tablo</string>
     <string name="share_making">Videon hazırlanıyor</string>
     <string name="share_making_line">Birkaç saniyelik ışıltı. Uygulamayı açık tut.</string>
+    <string name="share_keep_open">Bitene kadar Gemmory\'yi açık tut.</string>
+    <string name="share_ready">Videon hazır</string>
+    <string name="share_video">Videoyu paylaş</string>
+    <string name="photos_add_usage">Gemmory videolarını ve resimlerini Fotoğraflar\'a kaydet.</string>
     <string name="share_picture_title">Bunun yerine bir resim</string>
     <string name="share_picture_progress">Bu telefon videoyu desteklemiyor, bu yüzden ilerlemenin bir resmini hazırladık.</string>
     <string name="share_picture_before_after">Bu telefon videoyu desteklemiyor, bu yüzden bir önce/sonra resmi hazırladık.</string>

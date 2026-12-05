@@ -22,13 +22,17 @@ import platform.posix.memcpy
 @OptIn(ExperimentalResourceApi::class)
 internal actual fun appFont(face: AppFonts.Face, weight: FontWeight): Font {
     val name = "${face.file}.ttf"
-    val data = read(Res.getUri("font/$name")) ?: error("font $name isn't in the app bundle")
+    val data = fontFile(name)
     return if (face.variable) {
         Font(identity = name, data = data, weight = weight, variationSettings = FontVariation.Settings(FontVariation.weight(face.weight)))
     } else {
         Font(identity = name, data = data, weight = weight)
     }
 }
+
+/** The font file [name] ("figtree.ttf") from the app bundle: the faces above, and the time-lapse frame's metrics. */
+@OptIn(ExperimentalResourceApi::class)
+internal fun fontFile(name: String): ByteArray = read(Res.getUri("font/$name")) ?: error("font $name isn't in the app bundle")
 
 @OptIn(ExperimentalForeignApi::class)
 private fun read(uri: String): ByteArray? {

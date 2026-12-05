@@ -314,8 +314,10 @@ class MessagesTest {
         )
 
         /** composeApp's shared code, which reads words by name through [Words] (T64). */
+        /** The shared screens', plus iOS's own words (its shell, and `IosStrings`, which writes the Info.plist ones). */
         private val shared: List<String> by lazy {
-            File("../composeApp/src/commonMain/kotlin").walkTopDown().filter { it.extension == "kt" }.map { it.readText() }.toList()
+            listOf("../composeApp/src/commonMain/kotlin", "../composeApp/src/iosMain/kotlin", "../shared/src/jvmMain/kotlin")
+                .flatMap { dir -> File(dir).walkTopDown().filter { it.extension == "kt" }.map { it.readText() }.toList() }
         }
 
         private val sources: List<String> by lazy {

@@ -5,8 +5,6 @@ import com.brewingbytes.gemmory.bundled.TodaysPicks
 import com.brewingbytes.gemmory.collections.CollectionBook
 import com.brewingbytes.gemmory.collections.Settled
 import com.brewingbytes.gemmory.completion.CompletionHooks
-import com.brewingbytes.gemmory.completion.TimelapseShares
-import com.brewingbytes.gemmory.converter.Pattern
 import com.brewingbytes.gemmory.play.CanvasSummary
 import com.brewingbytes.gemmory.play.PlayHooks
 import com.brewingbytes.gemmory.policy.Cover
@@ -16,12 +14,9 @@ import com.brewingbytes.gemmory.policy.StreakState
 import com.brewingbytes.gemmory.policy.WhereFoundAnswer
 import com.brewingbytes.gemmory.remote.RemotePicture
 import com.brewingbytes.gemmory.remote.RemoteShelf
-import com.brewingbytes.gemmory.share.EncodeCanceller
-import com.brewingbytes.gemmory.share.ProgressShareSession
 import com.brewingbytes.gemmory.storage.CanvasRef
 import com.brewingbytes.gemmory.streak.StreakSnapshot
 import com.brewingbytes.gemmory.streak.StreakSource
-import com.brewingbytes.gemmory.timelapse.EncodeState
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -103,23 +98,6 @@ internal object NoPlayHooks : PlayHooks {
     override fun finished(canvasKey: String) = Unit
 }
 
-/** No time-lapse until the iOS encoder (Core Image + AVAssetWriter, Stage 2 PR 3): nothing runs, nothing to cancel. */
-internal object NoTimelapses : TimelapseShares, EncodeCanceller {
-    private val idle = MutableStateFlow<EncodeState>(EncodeState.Idle)
-
-    override fun state(ref: CanvasRef): StateFlow<EncodeState> = idle
-
-    override fun share(ref: CanvasRef, pattern: Pattern, log: IntArray, title: String, watermark: Boolean) = Unit
-
-    override fun cancel(ref: CanvasRef) = Unit
-
-    override fun acknowledge(ref: CanvasRef) = Unit
-
-    override suspend fun takeKilledNotice(ref: CanvasRef): Boolean = false
-
-    override suspend fun cancelAndClear(ref: CanvasRef) = Unit
-}
-
 /** No T56 funnel (it needs consent, a later Stage 2 PR), no completion reward (Stage 3) and no streak log (Stage 4). */
 internal object NoCompletionHooks : CompletionHooks {
     override fun whereFoundDue(): Boolean = false
@@ -135,13 +113,4 @@ internal object NoCompletionHooks : CompletionHooks {
     override suspend fun earnCanvasOnce(earnId: String): Boolean = false
 
     override fun finishDays(): List<Long> = emptyList()
-}
-
-/** No Share progress until the encoder (Stage 2 PR 3). */
-internal object NoProgressShare : ProgressShareSession {
-    override val sharingRef: CanvasRef? = null
-
-    override fun share(ref: CanvasRef, pattern: Pattern, log: IntArray, title: String) = Unit
-
-    override fun clear() = Unit
 }
