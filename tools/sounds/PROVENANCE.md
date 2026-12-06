@@ -3,7 +3,7 @@
 Every sound the app plays, where it came from and its license (T41, #82), and the music (T42, #83, below). All the sounds are synthesized in-house by
 `tools/make_sounds.py` from sine waves and noise: no recordings, samples or third-party audio, so there is nothing to
 license or credit. The script is deterministic (fixed noise seeds); rerun it with `python3 tools/make_sounds.py` to
-rewrite the same bytes into `androidApp/src/main/res/raw`, or pass a folder to write them there instead for listening.
+rewrite the same bytes into `composeApp/src/commonMain/composeResources/files/sounds` (shared by Android and iOS since T65), or pass a folder to write them there instead for listening.
 22050 Hz, mono, 16-bit WAV, each normalized to 90% peak; the app sets the volume (`SoundCues`).
 
 A new or changed sound gets a row here in the same change.

@@ -12,7 +12,7 @@ import android.os.VibratorManager
 import android.provider.Settings
 import android.view.HapticFeedbackConstants
 import android.view.View
-import com.brewingbytes.gemmory.R
+import com.brewingbytes.gemmory.SharedResources
 import com.brewingbytes.gemmory.game.FinishCelebration
 import com.brewingbytes.gemmory.game.SoundCue
 import com.brewingbytes.gemmory.game.SoundCues
@@ -37,13 +37,12 @@ class Feedback(context: Context, private val settings: AppSettings) {
                 .build(),
         )
         .build()
-    private val takes = mapOf(
-        SoundEvent.PLACE to listOf(R.raw.gem_place_1, R.raw.gem_place_2, R.raw.gem_place_3, R.raw.gem_place_4, R.raw.gem_place_5),
-        SoundEvent.DRAG to listOf(R.raw.gem_drag_1, R.raw.gem_drag_2, R.raw.gem_drag_3),
-        SoundEvent.COLOR_DONE to listOf(R.raw.color_done_1, R.raw.color_done_2, R.raw.color_done_3),
-        SoundEvent.MILESTONE to listOf(R.raw.milestone_1, R.raw.milestone_2, R.raw.milestone_3),
-        SoundEvent.FINISH to listOf(R.raw.finish_chime_1, R.raw.finish_chime_2, R.raw.finish_chime_3),
-    ).mapValues { (_, raws) -> raws.map { sounds.load(appContext, it, 1) } }
+    /** Each event's takes from the shared resources (`files/sounds`, with iOS since T65), stored uncompressed in the APK. */
+    private val takes = SoundEvent.entries.associateWith { event ->
+        (1..event.takes).map { take ->
+            SharedResources.assets.openFd(SharedResources.file(SoundCues.file(event, take - 1))).use { sounds.load(it, 1) }
+        }
+    }
     private val cues = SoundCues(Random.Default) { settings.sound.value }
     private var lastTickAt = 0L
     private val confirm = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {

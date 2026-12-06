@@ -4,12 +4,12 @@ import kotlin.math.pow
 import kotlin.random.Random
 
 /** A sound the canvas or the completion screen plays (design system, Haptics and sound). A wrong color has none. */
-enum class SoundEvent(val takes: Int) {
-    PLACE(5),
-    DRAG(3),
-    COLOR_DONE(3),
-    MILESTONE(3),
-    FINISH(3),
+enum class SoundEvent(val takes: Int, internal val file: String) {
+    PLACE(5, "gem_place"),
+    DRAG(3, "gem_drag"),
+    COLOR_DONE(3, "color_done"),
+    MILESTONE(3, "milestone"),
+    FINISH(3, "finish_chime"),
 }
 
 /** One sound to play: [take] (0-based) of [event]'s recordings, at [volume] and playback [rate]. */
@@ -63,6 +63,9 @@ class SoundCues(private val random: Random, private val soundOn: () -> Boolean) 
     private fun semitones(range: Float): Float = 2f.pow((random.nextFloat() * 2f * range - range) / 12f)
 
     companion object {
+        /** [take] (0-based) of [event] under composeApp's `files/` (tools/make_sounds.py writes them there). */
+        fun file(event: SoundEvent, take: Int): String = "sounds/${event.file}_${take + 1}.wav"
+
         const val CLICK_VOLUME = 0.35f
         const val DRAG_VOLUME = 0.22f
         const val COLOR_DONE_VOLUME = 0.6f

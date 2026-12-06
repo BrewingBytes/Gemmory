@@ -9,7 +9,6 @@ import androidx.annotation.VisibleForTesting
 import androidx.core.content.ContextCompat
 import com.brewingbytes.gemmory.game.Music
 import com.brewingbytes.gemmory.game.MusicGates
-import com.brewingbytes.gemmory.game.MusicTrack
 import com.brewingbytes.gemmory.settings.AppSettings
 import com.brewingbytes.gemmory.telemetry.NonFatalReporter
 import kotlinx.coroutines.CoroutineScope
@@ -53,7 +52,7 @@ class MusicController(
 
     private val output: MediaMusicOutput = MediaMusicOutput(
         app,
-        TRACKS.map { it.first },
+        MusicFiles.TRACKS.map { it.first },
         onEnded = {
             music.onTrackEnded()
             publish()
@@ -67,7 +66,7 @@ class MusicController(
             publish()
         },
     )
-    private val music: Music = Music(output, TRACKS.map { it.second }, Random.Default) { reporter.report(it) }
+    private val music: Music = Music(output, MusicFiles.TRACKS.map { it.second }, Random.Default) { reporter.report(it) }
 
     /** Connected tests only: the gain the music is at or fading to. */
     @get:VisibleForTesting
@@ -113,20 +112,5 @@ class MusicController(
 
     private fun publish() {
         _playing.value = music.playing
-    }
-
-    private companion object {
-        /**
-         * The six loops (tools/sounds/PROVENANCE.md), shared with iOS in composeApp's resources since T63, each played once except the 34s Heavenly Loop, three times in a
-         * row so it isn't heard too often.
-         */
-        val TRACKS = listOf(
-            "music/music_1.m4a" to MusicTrack(plays = 3),
-            "music/music_2.m4a" to MusicTrack(),
-            "music/music_3.m4a" to MusicTrack(),
-            "music/music_4.m4a" to MusicTrack(),
-            "music/music_5.m4a" to MusicTrack(),
-            "music/music_6.m4a" to MusicTrack(),
-        )
     }
 }

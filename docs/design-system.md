@@ -854,8 +854,9 @@ iOS runs the same shared Compose UI as Android (`:composeApp`; plan `docs/design
 
 **Audio** (directive F12). Android pauses music on silent or vibrate and follows audio focus. iOS equivalent:
 - `AVAudioSession` category `.ambient`, so the Silent switch mutes Gemmory. Replaced, two forced differences: on Android only music stops on silent or vibrate and the placing sounds keep playing, while on iOS the Silent switch mutes the sounds too; and iOS can't read the Silent switch, so music "plays" muted instead of pausing, and First music (D24) starts at the first canvas whatever the switch says.
-- Music doesn't start while other audio plays (`secondaryAudioShouldBeSilencedHint`), pauses on an interruption (a call, Siri) and resumes after it.
+- Music doesn't start while other audio plays (`secondaryAudioShouldBeSilencedHint`), pauses on an interruption (a call, Siri) and resumes after it (unless iOS says not to resume; then it waits for the next foreground). Another app's audio starting while ours plays pauses it until the next foreground, as Android's permanent focus loss does.
 - Full-screen ads and exports pause it, and leaving the app stops it, as on Android. The Sound, Music and volume settings are unchanged.
+- The placing sounds are the same files and cues as Android's (`files/sounds`, `SoundCues`), played through an `AVAudioEngine` whose varispeed gives each cue its pitch, six at a time as Android's six streams.
 
 **Haptics** (directive F13). The same events and strengths as the Haptics and sound table, on the nearest iOS generators:
 

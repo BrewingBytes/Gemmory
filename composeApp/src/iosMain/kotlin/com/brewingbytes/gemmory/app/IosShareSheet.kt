@@ -1,6 +1,11 @@
 package com.brewingbytes.gemmory.app
 
+import com.brewingbytes.gemmory.completion.Finished
 import com.brewingbytes.gemmory.share.ShareAnchor
+import com.brewingbytes.gemmory.storage.CanvasRef
+import com.brewingbytes.gemmory.telemetry.Analytics
+import com.brewingbytes.gemmory.telemetry.AnalyticsEvent
+import com.brewingbytes.gemmory.timelapse.IosEncodeRequest
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.useContents
 import platform.CoreGraphics.CGRectMake
@@ -19,17 +24,24 @@ import platform.darwin.NSObject
  * a popover on what was tapped ([ShareAnchor]: the Completion Share button, the canvas's share icon, a gallery tile),
  * at the middle of the screen when nothing was. Save Video and Save Image add to Photos under the add-only permission
  * (`NSPhotoLibraryAddUsageDescription`). Dismissed, cancelled or done, the player is back where they started with no
- * message, so nothing listens for the result. No share text and no link until the App Store's (Stage 5): the Play
+ * message; a share that went through logs `share_completed` ([ShareReport]). No share text and no link until the App Store's (Stage 5): the Play
  * link would be wrong on an iPhone. The file goes under the picture's name ([named]), so the sheet's header and a
  * saved file read "The Starry Night.mp4", not the cache key. The feed cut (T51) goes to TikTok, Instagram and YouTube, the video to the rest.
  */
 @OptIn(ExperimentalForeignApi::class)
-class IosShareSheet(private val cachesDir: String, private val host: () -> UIViewController?) {
-    fun open(path: String, feedPath: String?, title: String) {
+class IosShareSheet(
+    private val cachesDir: String,
+    private val analytics: Analytics,
+    private val host: () -> UIViewController?,
+) {
+    fun open(path: String, feedPath: String?, title: String, report: ShareReport) {
         val presenter = generateSequence(host()) { it.presentedViewController }.lastOrNull() ?: return
         val file = NSURL.fileURLWithPath(named(path, title, SHARED))
         val item = ShareItem(file, feedPath?.let { NSURL.fileURLWithPath(named(it, title, FEED)) })
         val sheet = UIActivityViewController(activityItems = listOf(item), applicationActivities = null)
+        sheet.completionWithItemsHandler = { activityType, completed, _, _ ->
+            report.completed(activityType, completed, feed = feedPath != null)?.let(analytics::log)
+        }
         sheet.popoverPresentationController?.let { popover ->
             val view = presenter.view
             popover.sourceView = view
@@ -83,10 +95,41 @@ private class ShareItem(private val file: NSURL, private val feed: NSURL?) : NSO
     override fun activityViewControllerPlaceholderItem(activityViewController: UIActivityViewController): Any = file
 
     override fun activityViewController(activityViewController: UIActivityViewController, itemForActivityType: String?): Any? {
-        val type = itemForActivityType?.lowercase() ?: return file
-        return if (feed != null && FEED_APPS.any { it in type }) feed else file
+        return if (feed != null && isFeedApp(itemForActivityType)) feed else file
     }
 }
 
 /** TikTok's extension is `com.zhiliaoapp.musically.…`, Instagram's `com.burbn.instagram.…`, YouTube's `com.google.ios.youtube.…`. */
 private val FEED_APPS = listOf("musically", "tiktok", "instagram", "youtube")
+
+/** The share went to a feed app's extension, which gets the feed cut (T51). */
+internal fun isFeedApp(activityType: String?): Boolean {
+    val type = activityType?.lowercase() ?: return false
+    return FEED_APPS.any { it in type }
+}
+
+/**
+ * What `share_completed` says of one share, as Android's chooser callback says it (`ShareCompletedReceiver`): the
+ * canvas's source and size and the share's kind (#36), and whether a feed app got the feed cut (T51). Which app it
+ * went to isn't recorded. Android logs it when an app is picked; iOS can only tell when the activity finished, so a
+ * share cancelled inside the app picked isn't one. Show and Tell (#49) waits for Game Center (Stage 4).
+ */
+class ShareReport(private val source: String, private val size: String, private val kind: String) {
+    /** The event for the sheet's completion, or null when the player closed it or cancelled. */
+    fun completed(activityType: String?, completed: Boolean, feed: Boolean): AnalyticsEvent? {
+        if (!completed) return null
+        return AnalyticsEvent.shareCompleted(source, size, kind, AnalyticsEvent.cut(feed && isFeedApp(activityType)))
+    }
+
+    companion object {
+        fun of(ref: CanvasRef, width: Int, height: Int, progress: Boolean) = ShareReport(
+            AnalyticsEvent.source(ref),
+            AnalyticsEvent.size(ref, width, height),
+            AnalyticsEvent.kind(progress),
+        )
+
+        fun of(request: IosEncodeRequest) = of(request.ref, request.pattern.width, request.pattern.height, request.inProgress)
+
+        fun of(finished: Finished) = of(finished.ref, finished.pattern.width, finished.pattern.height, progress = false)
+    }
+}

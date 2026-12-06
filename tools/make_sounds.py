@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Synthesizes the play-canvas sounds into androidApp/src/main/res/raw (design system, Haptics and sound; T41).
+"""Synthesizes the play-canvas sounds into composeApp's shared resources, files/sounds (design system, Haptics and sound;
+T41; shared with iOS since T65).
 
 Made here from sine waves and noise, so there is no third-party audio to license (tools/sounds/PROVENANCE.md lists every
 file). Each event has a few takes the app picks between, on top of its random pitch. Deterministic: rerunning it
@@ -13,7 +14,7 @@ import wave
 from pathlib import Path
 
 RATE = 22050
-OUT = Path(__file__).resolve().parent.parent / "androidApp/src/main/res/raw"
+OUT = Path(__file__).resolve().parent.parent / "composeApp/src/commonMain/composeResources/files/sounds"
 C4 = 261.63
 
 

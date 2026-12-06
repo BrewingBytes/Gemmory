@@ -78,7 +78,7 @@ class AppSettings(private val prefs: KeyValueStore) {
 
     /**
      * Connected tests only (T42): Music on at 30%, no canvas opened yet and the chip not shown, as on a fresh install.
-     * Public because the tests live in androidApp.
+     * Public because the tests live in androidApp; the iOS UI tests' `-reset` launch calls it too.
      */
     fun resetMusicForTest() {
         setMusic(true)

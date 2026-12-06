@@ -26,6 +26,12 @@ final class ScreenshotTests: XCTestCase {
 
         app.buttons["Back"].firstMatch.tap()
         XCTAssertTrue(starter.waitForExistence(timeout: 10))
+        // The first canvas started the music (D24), so the gallery shows the one-time chip (T65 PR 4). Only where the
+        // simulator has an audio route: without one the music can't start, and the chip never shows (as on Android).
+        if app.descendants(matching: .any)["gallery-music-chip"].waitForExistence(timeout: 5) {
+            settle()
+            shoot("2b-music-chip")
+        }
         app.buttons["Settings"].firstMatch.tap()
         let howToPlay = app.descendants(matching: .any)["settings-how-to-play"]
         XCTAssertTrue(howToPlay.waitForExistence(timeout: 10), "Settings has no How to play row")
