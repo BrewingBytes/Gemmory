@@ -32,6 +32,8 @@ class TalkBackStarterTest {
 
     @Before
     fun setUp() {
+        // A streak day an earlier class earned today would open its celebration over the gallery (#101).
+        (androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as com.brewingbytes.gemmory.GemmoryApp).resetStreakForTest(celebrations = false)
         assumeDeviceChecks()
         assumeTrue("needs TalkBack on the device", A11yTestSupport.talkBackInstalled)
         File(context.filesDir, StorageLayout.CANVASES).deleteRecursively()
@@ -44,6 +46,7 @@ class TalkBackStarterTest {
         if (::scenario.isInitialized) scenario.close()
         A11yTestSupport.talkBackOff()
         File(context.filesDir, StorageLayout.CANVASES).deleteRecursively()
+        (androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as com.brewingbytes.gemmory.GemmoryApp).resetStreakForTest()
     }
 
     private fun find(timeoutMs: Long = 10_000, predicate: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo {
