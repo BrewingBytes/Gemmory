@@ -44,6 +44,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -133,6 +134,29 @@ class PlayViewModelTest {
         advanceUntilIdle()
 
         assertEquals(PlayUi.Damaged, vm.ui)
+    }
+
+    /** Ad-moments E3/E4: leave() counts only the gems placed since this canvas opened. */
+    @Test
+    fun leaveCountsOnlyThisVisitsGems() = runTest(main) {
+        val services = FakeServices(this)
+        val first = PlayViewModel(AppGraph(services), SavedStateHandle())
+        first.open(starter)
+        place(ready(first), 0)
+        first.close()
+        advanceUntilIdle()
+
+        val vm = PlayViewModel(AppGraph(services), SavedStateHandle())
+        vm.open(starter)
+        val session = ready(vm)
+        assertEquals(1, session.placedCount, "the first visit's gem was saved")
+        place(session, 1)
+        place(session, 2)
+        val leave = assertNotNull(vm.leave())
+        assertEquals(3, leave.placed)
+        assertEquals(2, leave.placedThisVisit)
+        assertEquals(session.cellCount, leave.total)
+        vm.close()
     }
 
     @Test

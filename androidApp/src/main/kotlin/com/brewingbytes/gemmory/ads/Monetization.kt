@@ -7,6 +7,7 @@ import com.brewingbytes.gemmory.bundled.BundledPicture
 import com.brewingbytes.gemmory.policy.AdBlock
 import com.brewingbytes.gemmory.policy.AdPolicy
 import com.brewingbytes.gemmory.policy.AdPolicyCodec
+import com.brewingbytes.gemmory.policy.AdRules
 import com.brewingbytes.gemmory.policy.Allowance
 import com.brewingbytes.gemmory.policy.ConsumeResult
 import com.brewingbytes.gemmory.policy.Cover
@@ -90,6 +91,11 @@ class Monetization(
     processStart: Boolean = true,
     /** Rewards come from videos; false while ads are off (#203), when what a video gives is free. */
     override val adsOn: Boolean = true,
+    /**
+     * The interstitial rules (ad-moments C1, eng E8): the signed catalog's `adRules`, read on the policy thread at each
+     * check, so a rollback applies from the next check after the catalog arrives.
+     */
+    private val rules: () -> AdRules = { AdRules.NEW },
 ) : PlayerAccess {
     override val unlocked: StateFlow<Set<String>> get() = unlocks.unlocked
     /** The inventory (#38), backed up unlike the ledger; the ledger keeps its photo canvases in it. */
@@ -104,7 +110,7 @@ class Monetization(
         )
     }
     private val ads by lazy {
-        AdPolicy(clock, FileStateStore(AndroidFileStore(filesDir), StorageLayout.LEDGER_ADS, AdPolicyCodec::encode, AdPolicyCodec::decode, reporter::report))
+        AdPolicy(clock, FileStateStore(AndroidFileStore(filesDir), StorageLayout.LEDGER_ADS, AdPolicyCodec::encode, AdPolicyCodec::decode, reporter::report), rules)
     }
 
     private val _allowance = MutableStateFlow<Allowance>(Allowance.Free)
@@ -281,6 +287,9 @@ class Monetization(
     }
 
     suspend fun interstitialBlock(ctx: InterstitialContext): AdBlock? = onPolicy { ads.blockFor(ctx) }
+
+    /** The interstitial rules in force now (ad-moments), read on the policy thread. */
+    suspend fun adRules(): AdRules = onPolicy { rules() }
 
     /** Main thread (process lifecycle). */
     fun onForeground() {

@@ -1,6 +1,7 @@
 package com.brewingbytes.gemmory.tools
 
 import com.brewingbytes.gemmory.converter.ColorChoice
+import com.brewingbytes.gemmory.policy.AdRules
 import com.brewingbytes.gemmory.remote.CatalogCheck
 import com.brewingbytes.gemmory.remote.CryptoAgainstJdkTest
 import com.brewingbytes.gemmory.remote.GridCheck
@@ -354,6 +355,28 @@ class RemotePictureToolTest {
         RemotePictureTool.setMinAndroidVersion(dir, null, 1_792_000_600, keyFile(pair), setOf("starter"), trusted)
         assertNull(min())
         assertFalse("minAndroidVersionCode" in File(dir, "catalog.json").readText())
+    }
+
+    /** Ad-moments E8: setAdRules writes the rollback; every other writer keeps it; "new" removes it. */
+    @Test
+    fun theAdRulesSwitchIsSetKeptAndCleared() {
+        RemotePictureTool.publish(request("night-one"))
+        val rules = { assertIs<CatalogCheck.Ok>(check()).catalog.adRules }
+        assertEquals(AdRules.NEW, rules())
+        RemotePictureTool.setAdRules(dir, true, 1_792_000_100, keyFile(pair), setOf("starter"), trusted)
+        assertEquals(AdRules.CLASSIC, rules())
+        RemotePictureTool.publish(request("night-two", now = 1_792_000_200))
+        assertEquals(AdRules.CLASSIC, rules(), "a publish keeps it")
+        RemotePictureTool.setTitles(dir, mapOf("night-one" to mapOf("de" to "Nacht")), 1_792_000_300, keyFile(pair), setOf("starter"), trusted)
+        assertEquals(AdRules.CLASSIC, rules(), "titles keep it")
+        RemotePictureTool.withdraw(dir, "night-two", 1_792_000_400, keyFile(pair), setOf("starter"), trusted)
+        assertEquals(AdRules.CLASSIC, rules(), "a withdraw keeps it")
+        RemotePictureTool.setMinAndroidVersion(dir, 33, 1_792_000_500, keyFile(pair), setOf("starter"), trusted)
+        assertEquals(AdRules.CLASSIC, rules(), "the minimum version keeps it")
+        RemotePictureTool.setAdRules(dir, false, 1_792_000_600, keyFile(pair), setOf("starter"), trusted)
+        assertEquals(AdRules.NEW, rules())
+        assertEquals(33, assertIs<CatalogCheck.Ok>(check()).catalog.minAndroidVersionCode, "the switch keeps the minimum")
+        assertFalse("adRules" in File(dir, "catalog.json").readText())
     }
 
     @Test

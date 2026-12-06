@@ -235,3 +235,31 @@ failed starts) don't fall against the 30 days before, and reviews citing ads or 
 against Play Console orders (consented players only, so a lower bound). With under 100 weekly players this can't prove
 extra sales, only that the sheet works and doesn't hurt.
 
+
+## Ad moments: new pop-up ad rules (ad-moments.md)
+
+From the release carrying ad-moments, a pop-up ad (interstitial, or the rewarded interstitial's intro) may follow the
+first finish, in the first session too; Back from a canvas at half done or more with a gem placed that visit offers
+only the intro (never a plain interstitial); 3 minutes apart, no daily cap. The signed catalog's `"adRules": "classic"` puts the old rules back (README → Ad rules
+switch).
+
+| Question | Event | Params |
+|---|---|---|
+| Where players leave a canvas | `canvas_left` | `source`, `size`, `progress` = `0` \| `1_24` \| `25_49` \| `50_74` \| `75_99` (every Back from an unfinished canvas: swipe-away and process death aren't seen) |
+| A pop-up ad showed | `interstitial_shown`; for the intro `rewarded_offer_seen` → `rewarded_offered` → `rewarded_watched` (placement `rewarded_interstitial`) | `moment` = `fresh_completion` \| `leave_canvas`, `rules` = `new` \| `classic` |
+| A moment passed without one | `interstitial_blocked` | `moment`, `rules`, `rule` = the policy's reason (`too_soon`, `after_rewarded`, `no_gem`, `below_half`, `sharing`, `bonus_watched`, `ads_removed`; classic adds `first_session`, `before_second_finish`, `daily_cap`), the return's other interruption (`reminder_ask`, `review`, `collection_reward`), `not_loaded` (allowed, nothing loaded: no fill, or the preload never ran), or `cancelled` (allowed, then a purchase or another screen came first). The interruption reasons only when the rules would have allowed the ad |
+
+**Register** `moment`, `rule`, `rules` and `progress` as event-scoped custom dimensions in GA4 on the release day;
+nothing filters on them before that.
+
+**Baseline** (C4): before the release, write down the 14 days before it here: AdMob interstitial plus
+rewarded-interstitial impressions, ad revenue per daily active player, D1 retention, `canvas_finished` per player and
+`app_remove` per new player. (The 3 pop-up impressions in the design doc are 30 days.)
+
+**The 2-week read** (C4), against that baseline, consented GA4 plus AdMob:
+- **Roll back** (`./gradlew :shared:setAdRules -PadRules=classic`) if D1 retention falls more than 4 points,
+  finishes per player fall more than 15%, or `app_remove` per new player rises more than 15%.
+- **Success** if pop-up impressions (AdMob interstitial plus rewarded interstitial, the intro sheets counted apart)
+  are 10x or more and ad revenue per daily active player is up 50% or more.
+- Read the intro's skips (`rewarded_offer_seen` without `rewarded_offered`) apart from its videos, and split by
+  country: one country's mix can move revenue alone. Under 100 players in either window, call it inconclusive.

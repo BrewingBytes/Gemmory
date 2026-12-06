@@ -59,6 +59,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import com.brewingbytes.gemmory.copy.LocalWords
 import kotlinx.coroutines.delay
 
@@ -388,7 +389,9 @@ fun IconAction(icon: ImageVector, label: String, onClick: () -> Unit, modifier: 
 @Composable
 fun AppTopBar(title: String, onBack: (() -> Unit)?, modifier: Modifier = Modifier, actions: @Composable RowScope.() -> Unit = {}) {
     Row(
-        modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = if (onBack == null) 16.dp else 0.dp, end = 8.dp),
+        // Above the scrolling content under it: a row scrolled up under the bar still reaches into it, and without this
+        // it covered the bottom of Back for touch and TalkBack (42dp, not 48).
+        modifier.zIndex(1f).fillMaxWidth().heightIn(min = 56.dp).padding(start = if (onBack == null) 16.dp else 0.dp, end = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (onBack != null) {

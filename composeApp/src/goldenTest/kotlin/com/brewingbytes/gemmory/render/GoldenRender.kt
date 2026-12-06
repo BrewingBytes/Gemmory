@@ -59,9 +59,17 @@ object GoldenRender {
 
     /**
      * Draws [case] onto [canvas], [WIDTH]×[HEIGHT] px: a software bitmap ([render]), or the hardware canvas a Compose
-     * `Canvas` draws on (androidApp's `HardwareCanvasGoldenTest`, eng D13). Returns the boxes where numbers are drawn.
+     * `Canvas` draws on (androidApp's `HardwareCanvasGoldenTest`, eng D13). Returns the boxes where numbers are drawn;
+     * [drawn] gets the renderer and viewport after the frame (the batch counts, androidApp's `CellBatchDeviceTest`).
      */
-    fun draw(canvas: Canvas, pattern: Pattern, measurer: TextMeasurer, assets: RenderAssets, case: CanvasCase): List<IntArray> {
+    fun draw(
+        canvas: Canvas,
+        pattern: Pattern,
+        measurer: TextMeasurer,
+        assets: RenderAssets,
+        case: CanvasCase,
+        drawn: (CanvasRenderer, CanvasViewport) -> Unit = { _, _ -> },
+    ): List<IntArray> {
         val state = CanvasState.restore(pattern, log(pattern, case.log))!!
         val viewport = CanvasViewport(pattern.width, pattern.height)
         viewport.onLayout(WIDTH, HEIGHT, DENSITY)
@@ -77,8 +85,9 @@ object GoldenRender {
         val effects = CanvasEffects()
         val now = if (case.flag == "effects") effects(pattern, effects) else 0L
         canvas.drawRect(0f, 0f, WIDTH.toFloat(), HEIGHT.toFloat(), Paint().apply { color = Color(FELT) })
-        CanvasRenderer(pattern, measurer, assets, mystery = case.flag == "mystery")
-            .draw(canvas, game, viewport, DENSITY, HighlightStyle.fromKey(case.style), effects, now)
+        val renderer = CanvasRenderer(pattern, measurer, assets, mystery = case.flag == "mystery")
+        renderer.draw(canvas, game, viewport, DENSITY, HighlightStyle.fromKey(case.style), effects, now)
+        drawn(renderer, viewport)
         val boxes = numberBoxes(pattern, viewport, state)
         if (case.flag == "effects") boxes += effectBoxes(pattern, viewport)
         return boxes

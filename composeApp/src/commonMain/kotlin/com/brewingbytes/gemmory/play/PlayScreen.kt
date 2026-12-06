@@ -115,6 +115,7 @@ import com.brewingbytes.gemmory.game.Rejection
 import com.brewingbytes.gemmory.game.Sweep
 import com.brewingbytes.gemmory.game.TapAction
 import com.brewingbytes.gemmory.game.TapOutcome
+import com.brewingbytes.gemmory.policy.CanvasLeave
 import com.brewingbytes.gemmory.render.CanvasRenderer as SharedCanvasRenderer
 import com.brewingbytes.gemmory.share.shareAnchor
 import com.brewingbytes.gemmory.storage.CanvasRef
@@ -148,6 +149,9 @@ import kotlinx.coroutines.launch
  *
  * [platformBack]: the platform's back gesture leaves the canvas too. On for Android's system back; off on iOS, whose
  * left-edge swipe would fight pan and paint (design D2), so only the top bar's Back leaves there.
+ *
+ * [onLeft]: called on Back, before the session closes, with what the canvas knew (ad-moments eng E4); the shell decides
+ * whether that leave may show an ad. Not called when the canvas finishes.
  */
 @Composable
 fun PlayScreen(
@@ -157,11 +161,13 @@ fun PlayScreen(
     vm: PlayViewModel = graphViewModel { PlayViewModel(this, it) },
     entry: CanvasEntry = CanvasEntry.GALLERY,
     platformBack: Boolean = true,
+    onLeft: (CanvasLeave) -> Unit = {},
 ) {
     LaunchedEffect(ref) { vm.open(ref, entry) }
     LifecycleEventEffect(Lifecycle.Event.ON_START) { vm.onStart() }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { vm.onStop() }
     val leave = {
+        vm.leave()?.let(onLeft)
         vm.close()
         onBack()
     }

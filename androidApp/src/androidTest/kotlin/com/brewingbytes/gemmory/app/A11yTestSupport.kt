@@ -38,9 +38,12 @@ object A11yTestSupport {
         waitFor(20_000, "touch exploration") { manager.isTouchExplorationEnabled }
     }
 
+    /** Off, and waits until it is: the next test (even the next class) starts while TalkBack is still shutting down otherwise. */
     fun talkBackOff() {
         shell("settings put secure enabled_accessibility_services \"\"")
         shell("settings put secure accessibility_enabled 0")
+        val manager = context.getSystemService(AccessibilityManager::class.java)
+        waitFor(20_000, "touch exploration off") { !manager.isTouchExplorationEnabled }
     }
 
     /**

@@ -8,6 +8,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.brewingbytes.gemmory.app.AppGraph
+import com.brewingbytes.gemmory.policy.CanvasLeave
 import com.brewingbytes.gemmory.policy.Item
 import com.brewingbytes.gemmory.share.ProgressShareSession
 import com.brewingbytes.gemmory.storage.CanvasRef
@@ -84,6 +85,7 @@ class PlayViewModel(private val graph: AppGraph, @Suppress("UNUSED_PARAMETER") h
                 is CanvasStore.Opened.Damaged -> PlayUi.Damaged
             }
             val session = (ui as? PlayUi.Ready)?.session ?: return@launch
+            placedAtOpen = session.placedCount
             // A fill spent on this canvas (#38) is written to the inventory even if the canvas closes right after.
             session.spendFill = { useId, done ->
                 graph.appScope.launch {
@@ -117,6 +119,24 @@ class PlayViewModel(private val graph: AppGraph, @Suppress("UNUSED_PARAMETER") h
                 graph.play.finished(Canvases.reminderKey(ref))
             }
         }
+    }
+
+    /** Gems placed when this canvas opened, for [leave]'s gems this visit. */
+    private var placedAtOpen = 0
+
+    /**
+     * What the canvas knows as the player leaves it with Back (ad-moments eng E4), read before [close]: placed, total,
+     * placed since it opened, and the grid's size. Null while it's still loading.
+     */
+    fun leave(): CanvasLeave? {
+        val session = (ui as? PlayUi.Ready)?.session ?: return null
+        return CanvasLeave(
+            session.placedCount,
+            session.cellCount,
+            (session.placedCount - placedAtOpen).coerceAtLeast(0),
+            session.pattern.width,
+            session.pattern.height,
+        )
     }
 
     fun onStart() {

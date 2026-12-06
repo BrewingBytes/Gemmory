@@ -3,6 +3,7 @@ package com.brewingbytes.gemmory.ads
 import com.brewingbytes.gemmory.R
 import android.app.Activity
 import com.brewingbytes.gemmory.bundled.BundledPicture
+import com.brewingbytes.gemmory.policy.AdRules
 import com.brewingbytes.gemmory.policy.Allowance
 import com.brewingbytes.gemmory.policy.ConsumeResult
 import com.brewingbytes.gemmory.policy.CoveredDay
@@ -55,6 +56,8 @@ class MonetizationTest {
         policy = UnconfinedTestDispatcher(testScheduler),
         reporter = { reports += it },
         entitlements = entitlements,
+        // The rules before ad-moments, which these tests pin; AdSpotsTest's adMoments* tests have the new ones.
+        rules = { AdRules.CLASSIC },
         processStart = processStart,
     )
 

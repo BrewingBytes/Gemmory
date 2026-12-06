@@ -288,6 +288,16 @@ From 1.0.10 (versionCode 32) the signed catalog can carry `minAndroidVersionCode
    `-PminAndroidVersionCode=0` clears it. Later publishes, titles and withdraws keep it.
 3. Phones pick it up at their next daily catalog check, and are asked at the launch after that. `update_prompted` and `update_declined` (`kind` = `immediate` | `flexible`) count it.
 
+### Ad rules switch (ad-moments)
+
+The signed catalog can carry `"adRules": "classic"`: phones go back to the pop-up ad rules before ad-moments (never in the first session, from the 2nd finish, 10 minutes apart, 4 a day, no ad on leaving a canvas, a skipped intro counts). Absent, or any other value, means the new rules (docs/designs/ad-moments.md). It's the rollback for the 2-week read in docs/reading-first-30-days.md.
+
+```sh
+./gradlew :shared:setAdRules -PadRules=classic   # or -PadRules=new to remove it
+```
+
+Re-signs the catalog (same signing key as above); commit `pictures/v1/` and open a PR. Later publishes, titles, withdraws and the minimum version keep it. Phones switch at their next daily catalog check (a gallery visit with the check due), and offline phones keep the last verified value.
+
 ### Publishing a batch of pictures
 
 A drop every date is about 31 pictures a month (T44, #85), so they're made six at a time and published in one signed batch.

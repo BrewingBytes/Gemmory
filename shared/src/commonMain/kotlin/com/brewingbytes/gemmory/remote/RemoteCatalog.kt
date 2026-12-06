@@ -3,6 +3,7 @@ package com.brewingbytes.gemmory.remote
 import com.brewingbytes.gemmory.converter.AspectRatio
 import com.brewingbytes.gemmory.converter.CanvasSize
 import com.brewingbytes.gemmory.converter.GridSpec
+import com.brewingbytes.gemmory.policy.AdRules
 import com.brewingbytes.gemmory.save.Decoded
 import com.brewingbytes.gemmory.save.GridCodec
 import com.brewingbytes.gemmory.save.GridFile
@@ -55,14 +56,20 @@ data class RemoteCollection(
  * A verified catalog. [issuedAt] (epoch seconds) only moves forward, so an old signed catalog can't be replayed.
  * [collections] are in catalog order, oldest first (T37: "newest" is the last listed). [minAndroidVersionCode] (1.0.10):
  * an Android app below this versionCode must update before it plays, through Play's in-app update; null when none is
- * required. Apps before 1.0.10 ignore it like any unknown field.
+ * required. Apps before 1.0.10 ignore it like any unknown field. [classicAds] (ad-moments C1, eng E8): `"adRules":
+ * "classic"` puts the interstitial rules back to the ones before ad-moments, the rollback without a release; absent or
+ * any other value means the new rules. Older apps ignore it.
  */
 data class RemoteCatalog(
     val issuedAt: Long,
     val pictures: List<RemotePicture>,
     val collections: List<RemoteCollection> = emptyList(),
     val minAndroidVersionCode: Int? = null,
-)
+    val classicAds: Boolean = false,
+) {
+    /** The interstitial rules this catalog asks for. */
+    val adRules: AdRules get() = if (classicAds) AdRules.CLASSIC else AdRules.NEW
+}
 
 /** Why a catalog was refused. Every refusal keeps the cached catalog as it is. */
 sealed interface CatalogRefusal {
@@ -129,6 +136,9 @@ sealed interface GridCheck {
  */
 object RemoteCatalogs {
     const val VERSION = 1L
+
+    /** `adRules`'s one value that means anything: the rules before ad-moments (C1). */
+    const val ADS_CLASSIC = "classic"
 
     /** Far above any real catalog (~300 bytes a picture); a bigger response is refused before parsing. */
     const val MAX_CATALOG_BYTES = 1 shl 20
@@ -250,7 +260,8 @@ object RemoteCatalogs {
         // T39's `features` switches went with T52 (review prompt always on): an old catalog carrying the key is read
         // like one with any other key this app doesn't know, whatever the key holds.
         val minAndroid = root.long("minAndroidVersionCode")?.takeIf { it in 1..Int.MAX_VALUE }?.toInt()
-        return CatalogCheck.Ok(RemoteCatalog(issuedAt, pictures, collections, minAndroid))
+        val classicAds = root.string("adRules") == ADS_CLASSIC
+        return CatalogCheck.Ok(RemoteCatalog(issuedAt, pictures, collections, minAndroid, classicAds))
     }
 
     /** A downloaded grid against its catalog entry: SHA-256, then the GMRY file, then its CRC, then its shape. */

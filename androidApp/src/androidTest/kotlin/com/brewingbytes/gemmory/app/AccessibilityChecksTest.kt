@@ -29,6 +29,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performCustomAccessibilityActionWithLabel
 import androidx.compose.ui.test.tryPerformAccessibilityChecks
 import androidx.lifecycle.ViewModelProvider
@@ -236,7 +237,8 @@ class AccessibilityChecksTest {
         scan()
         compose.onNodeWithTag("highlight-tint").performClick()
         compose.waitUntil(5_000) { compose.onAllNodes(hasTestTag("highlight-tint")).fetchSemanticsNodes().isEmpty() }
-        compose.onNodeWithTag("settings-delete-all").performClick()
+        // Below the fold since Rate and Share (#210) and How to play (#211).
+        compose.onNodeWithTag("settings-delete-all").performScrollTo().performClick()
         waitForText("Delete all photo canvases?")
         scan()
     }

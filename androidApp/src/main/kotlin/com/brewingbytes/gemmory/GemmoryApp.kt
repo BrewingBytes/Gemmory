@@ -11,6 +11,7 @@ import com.brewingbytes.gemmory.completion.TimelapseShares
 import com.brewingbytes.gemmory.converter.Pattern
 import com.brewingbytes.gemmory.copy.Words
 import com.brewingbytes.gemmory.play.PlayHooks
+import com.brewingbytes.gemmory.policy.AdRules
 import com.brewingbytes.gemmory.remote.RemoteShelf
 import com.brewingbytes.gemmory.share.ProgressShareSession
 import com.brewingbytes.gemmory.share.ProgressSharing
@@ -435,6 +436,8 @@ class GemmoryApp : Application() {
         reporter = reporter,
         processStart = false,
         adsOn = adsOn,
+        // Ad-moments C1/E8: the signed catalog's rollback switch, from the cached verified catalog (offline keeps it).
+        rules = { if (::remote.isInitialized) remote.catalog()?.adRules ?: AdRules.NEW else AdRules.NEW },
     )
 
     /** The streak celebration shows (#101); a connected test that asserts the plain return chain turns it off. */

@@ -2,6 +2,8 @@ package com.brewingbytes.gemmory.telemetry
 
 import com.brewingbytes.gemmory.converter.ColorChoice
 import com.brewingbytes.gemmory.converter.GridSpec
+import com.brewingbytes.gemmory.policy.AdMoment
+import com.brewingbytes.gemmory.policy.AdRules
 import com.brewingbytes.gemmory.policy.ConsentModeV2
 import com.brewingbytes.gemmory.policy.EarnSource
 import com.brewingbytes.gemmory.policy.Entitlements
@@ -213,17 +215,50 @@ data class AnalyticsEvent(val name: String, val params: Map<String, Any> = empty
 
         fun graceUnlockGranted(type: RewardType) = AnalyticsEvent("grace_unlock_granted", reward(type))
 
-        /** Today's interstitial showed (the fallback when no rewarded interstitial is loaded, 1.0.7). */
-        val interstitialShown = AnalyticsEvent("interstitial_shown", mapOf(PLACEMENT to "interstitial"))
+        /**
+         * A pop-up ad moment's events (ad-moments eng E11) carry [MOMENT] (`fresh_completion` or `leave_canvas`) and
+         * [RULES] (`new` or `classic`), so the 2-week read splits them.
+         */
+        private fun moment(moment: AdMoment, rules: AdRules): Map<String, Any> =
+            mapOf(MOMENT to momentParam(moment), RULES to rules.name.lowercase())
 
-        /** The rewarded interstitial's intro showed (1.0.7): it counts as the return's ad whether skipped or watched. */
-        val rewardedIntroShown = AnalyticsEvent("rewarded_offer_seen", mapOf(PLACEMENT to REWARDED_INTERSTITIAL))
+        /** `moment`'s value: the two moments a pop-up ad may follow, else `other`. */
+        fun momentParam(moment: AdMoment): String = when (moment) {
+            AdMoment.LEAVE_FRESH_COMPLETION -> "fresh_completion"
+            AdMoment.LEAVE_CANVAS -> "leave_canvas"
+            else -> "other"
+        }
+
+        /** Today's interstitial showed (the fallback when no rewarded interstitial is loaded, 1.0.7). */
+        fun interstitialShown(moment: AdMoment, rules: AdRules) =
+            AnalyticsEvent("interstitial_shown", mapOf(PLACEMENT to "interstitial") + moment(moment, rules))
+
+        /** The rewarded interstitial's intro showed (1.0.7). Under the new rules a skip counts for that exit only (C3). */
+        fun rewardedIntroShown(moment: AdMoment, rules: AdRules) =
+            AnalyticsEvent("rewarded_offer_seen", mapOf(PLACEMENT to REWARDED_INTERSTITIAL) + moment(moment, rules))
 
         /** The rewarded interstitial's video was started from its intro (Watch now or the countdown). */
-        val rewardedIntroStarted = AnalyticsEvent("rewarded_offered", mapOf(PLACEMENT to REWARDED_INTERSTITIAL))
+        fun rewardedIntroStarted(moment: AdMoment, rules: AdRules) =
+            AnalyticsEvent("rewarded_offered", mapOf(PLACEMENT to REWARDED_INTERSTITIAL) + moment(moment, rules))
 
         /** The rewarded interstitial's reward was earned. */
-        val rewardedIntroWatched = AnalyticsEvent("rewarded_watched", mapOf(PLACEMENT to REWARDED_INTERSTITIAL))
+        fun rewardedIntroWatched(moment: AdMoment, rules: AdRules) =
+            AnalyticsEvent("rewarded_watched", mapOf(PLACEMENT to REWARDED_INTERSTITIAL) + moment(moment, rules))
+
+        /**
+         * A pop-up ad moment passed without an ad (ad-moments F4, eng E11). [rule] is the blocking `AdBlock` lowercased,
+         * or a return-slot reason: `reminder_ask`, `review`, `collection_reward`; `no_fill` when allowed but nothing was
+         * loaded.
+         */
+        fun interstitialBlocked(moment: AdMoment, rule: String, rules: AdRules) =
+            AnalyticsEvent("interstitial_blocked", mapOf(RULE to rule) + moment(moment, rules))
+
+        /**
+         * Back from an unfinished canvas onto the gallery (ad-moments F3, eng E5). [progress] is the bucket: `0`,
+         * `1_24`, `25_49`, `50_74`, `75_99`. Process death and swipe-away aren't seen: this is "left with Back".
+         */
+        fun canvasLeft(ref: CanvasRef, width: Int, height: Int, progress: String) =
+            AnalyticsEvent("canvas_left", canvas(ref, width, height) + (PROGRESS to progress))
 
         /**
          * [period]: `weekly` or `yearly`. [source] (1.0.9): where the purchase was started, `paywall` or `ads_reminder`,
@@ -310,6 +345,10 @@ data class AnalyticsEvent(val name: String, val params: Map<String, Any> = empty
         const val MYSTERY = "mystery"
         const val PRODUCT = "product"
         const val PLACEMENT = "placement"
+        const val MOMENT = "moment"
+        const val RULES = "rules"
+        const val RULE = "rule"
+        const val PROGRESS = "progress"
         const val AMOUNT = "amount"
         const val REWARDED_INTERSTITIAL = "rewarded_interstitial"
 
