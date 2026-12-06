@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "issuedAt": 1796299280,
+  "issuedAt": 1796572708,
   "pictures": [
     {
       "id": "garden-roses",
@@ -2747,5 +2747,5 @@
       }
     }
   ],
-  "minAndroidVersionCode": 33
+  "minAndroidVersionCode": 34
 }
