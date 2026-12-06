@@ -55,6 +55,8 @@ class MoreColorsFlowTest {
 
     @Before
     fun setUp() {
+        // A streak day an earlier class earned today would open its celebration over the gallery (#101).
+        (androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as com.brewingbytes.gemmory.GemmoryApp).resetStreakForTest(celebrations = false)
         File(context.filesDir, StorageLayout.CANVASES).deleteRecursively()
         context.getSharedPreferences("consent", Context.MODE_PRIVATE).edit().putBoolean("firstLaunchDone", true).putBoolean("formMissed", false).commit()
         // Earlier tests may have used today's free canvas: one more, so Start can make a canvas whatever ran before.
@@ -76,6 +78,7 @@ class MoreColorsFlowTest {
         if (::scenario.isInitialized) scenario.close()
         File(context.filesDir, StorageLayout.CANVASES).deleteRecursively()
         photo.delete()
+        (androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as com.brewingbytes.gemmory.GemmoryApp).resetStreakForTest()
     }
 
     private fun viewModel(): PhotoFlowViewModel {

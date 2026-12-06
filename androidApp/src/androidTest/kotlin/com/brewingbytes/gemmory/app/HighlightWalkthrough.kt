@@ -57,6 +57,8 @@ class HighlightWalkthrough {
 
     @Before
     fun setUp() {
+        // A streak day an earlier class earned today would open its celebration over the gallery (#101).
+        (androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as com.brewingbytes.gemmory.GemmoryApp).resetStreakForTest(celebrations = false)
         assumeDeviceChecks()
         File(context.filesDir, StorageLayout.CANVASES).deleteRecursively()
         context.getSharedPreferences("consent", Context.MODE_PRIVATE).edit().putBoolean("firstLaunchDone", true).putBoolean("formMissed", false).commit()
@@ -75,6 +77,7 @@ class HighlightWalkthrough {
         context.getSharedPreferences("hints", Context.MODE_PRIVATE).edit().clear().commit()
         context.getSharedPreferences(PictureUnlocks.FILE, Context.MODE_PRIVATE).edit().clear().commit()
         app.resetMonetizationForTest()
+        (androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as com.brewingbytes.gemmory.GemmoryApp).resetStreakForTest()
     }
 
     private fun session(): PlaySession? {

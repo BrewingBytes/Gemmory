@@ -17,6 +17,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.brewingbytes.gemmory.GemmoryApp
+import com.brewingbytes.gemmory.waitForLoad
 import com.brewingbytes.gemmory.MainActivity
 import com.brewingbytes.gemmory.SharedResources
 import com.brewingbytes.gemmory.ads.AdGateway
@@ -88,6 +89,8 @@ class MusicFlowTest {
 
     @Before
     fun freshInstall() {
+        // A streak day an earlier class earned today would open its celebration over the gallery (#101).
+        app.resetStreakForTest(celebrations = false)
         File(context.filesDir, StorageLayout.CANVASES).deleteRecursively()
         context.getSharedPreferences("consent", Context.MODE_PRIVATE).edit().putBoolean("firstLaunchDone", true).putBoolean("formMissed", false).commit()
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
@@ -97,7 +100,8 @@ class MusicFlowTest {
         touchExplorationForTest = false
         app.resetMonetizationForTest(ads)
         scenario = ActivityScenario.launch(MainActivity::class.java)
-        compose.waitUntil(5_000) { compose.onAllNodes(hasTestTag(STARTER)).fetchSemanticsNodes().isNotEmpty() }
+        // The class's first test gets a cold process right after the previous class: a real-time load wait, not 5s.
+        compose.waitForLoad("the gallery's starter tile") { compose.onAllNodes(hasTestTag(STARTER)).fetchSemanticsNodes().isNotEmpty() }
     }
 
     @After
@@ -106,6 +110,7 @@ class MusicFlowTest {
         InstrumentationRegistry.getInstrumentation().runOnMainSync { app.music.ringerModeForTest = null }
         touchExplorationForTest = null
         app.resetMonetizationForTest()
+        app.resetStreakForTest()
         File(context.filesDir, StorageLayout.CANVASES).deleteRecursively()
     }
 

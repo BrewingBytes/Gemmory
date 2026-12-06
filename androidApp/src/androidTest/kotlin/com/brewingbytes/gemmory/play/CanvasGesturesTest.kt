@@ -64,6 +64,8 @@ class CanvasGesturesTest {
 
     @Before
     fun setUp() {
+        // A streak day an earlier class earned today would open its celebration over the gallery (#101).
+        (androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as com.brewingbytes.gemmory.GemmoryApp).resetStreakForTest(celebrations = false)
         File(context.filesDir, StorageLayout.CANVASES).deleteRecursively()
         context.getSharedPreferences("consent", Context.MODE_PRIVATE).edit().putBoolean("firstLaunchDone", true).putBoolean("formMissed", false).commit()
         hintsShown(true)
@@ -75,6 +77,7 @@ class CanvasGesturesTest {
         if (::scenario.isInitialized) scenario.close()
         File(context.filesDir, StorageLayout.CANVASES).deleteRecursively()
         context.getSharedPreferences("hints", Context.MODE_PRIVATE).edit().clear().commit()
+        (androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as com.brewingbytes.gemmory.GemmoryApp).resetStreakForTest()
     }
 
     private fun hintsShown(shown: Boolean) {

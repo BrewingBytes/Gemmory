@@ -73,6 +73,8 @@ class RemotePicturesFlowTest {
 
     @Before
     fun setUp() {
+        // A streak day an earlier class earned today would open its celebration over the gallery (#101).
+        (androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as com.brewingbytes.gemmory.GemmoryApp).resetStreakForTest(celebrations = false)
         clearState()
         context.getSharedPreferences("consent", Context.MODE_PRIVATE).edit().putBoolean("firstLaunchDone", true).putBoolean("formMissed", false).commit()
         app.resetMonetizationForTest(NoAds)
@@ -87,6 +89,7 @@ class RemotePicturesFlowTest {
         app.resetRemoteForTest()
         app.resetMonetizationForTest()
         app.resetTodaysForTest()
+        (androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as com.brewingbytes.gemmory.GemmoryApp).resetStreakForTest()
     }
 
     private fun clearState() {

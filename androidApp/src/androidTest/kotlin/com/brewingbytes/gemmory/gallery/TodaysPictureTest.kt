@@ -66,6 +66,8 @@ class TodaysPictureTest {
 
     @Before
     fun setUp() {
+        // A streak day an earlier class earned today would open its celebration over the gallery (#101).
+        (androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as com.brewingbytes.gemmory.GemmoryApp).resetStreakForTest(celebrations = false)
         assertTrue(BuildConfig.FAKE_BILLING, "connected tests run on the fake billing backend")
         clearState()
         // T45 (DR4): the Today card and the Tomorrow line wait for the player's first finish.
@@ -91,6 +93,7 @@ class TodaysPictureTest {
         app.resetMonetizationForTest()
         app.resetTodaysForTest()
         app.resetRemoteForTest()
+        (androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as com.brewingbytes.gemmory.GemmoryApp).resetStreakForTest()
     }
 
     /** No canvases, no unlocks, no pick yet today. */

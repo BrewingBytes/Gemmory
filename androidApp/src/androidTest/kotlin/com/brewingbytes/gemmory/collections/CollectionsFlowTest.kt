@@ -71,7 +71,7 @@ class CollectionsFlowTest {
 
     /** Shows nothing, counts every interstitial the app asks for. */
     private class CountingAds : AdGateway {
-        var interstitials = 0
+        @Volatile var interstitials = 0
         override val sdkReady = true
         override fun online() = true
         override suspend fun ensureConsent(activity: Activity) = true
@@ -204,6 +204,24 @@ class CollectionsFlowTest {
         return node.config[androidx.compose.ui.semantics.SemanticsProperties.Text].joinToString { it.text }
     }
 
+    /**
+     * The interstitial count once the last gallery return has made its ad check: the app asks from a coroutine after
+     * the gallery shows (Interstitials.onLeftFreshCompletion), so a count read the moment the grid appears can miss it.
+     */
+    private fun settledInterstitials(): Int {
+        var last = gateway.interstitials
+        var stableSince = android.os.SystemClock.uptimeMillis()
+        while (android.os.SystemClock.uptimeMillis() - stableSince < 2_000) {
+            compose.waitForIdle()
+            Thread.sleep(100)
+            if (gateway.interstitials != last) {
+                last = gateway.interstitials
+                stableSince = android.os.SystemClock.uptimeMillis()
+            }
+        }
+        return last
+    }
+
     /** The reminder ask (T35), if this return shows it: "Not now". */
     private fun notNowIfAsked() {
         compose.waitForIdle()
@@ -241,7 +259,7 @@ class CollectionsFlowTest {
         assertEquals("One new picture a day. Finish any 3 this week for a keepsake picture.", line("golden-week"))
         assertTrue(!exists(tileTag(remote("golden-field"))), "hidden until earned")
         finish(remote("w2"))
-        val before = gateway.interstitials
+        val before = settledInterstitials()
         // The 3rd fresh finish would ask again after "Not now"; this one earns the exclusive.
         finish(remote("w3"))
         waitFor("the earned line") { runCatching { line("golden-week") }.getOrNull()?.startsWith("Keepsake earned") == true }
@@ -303,7 +321,7 @@ class CollectionsFlowTest {
         waitFor("the catalog", 15_000) { exists(tileTag(remote("shell"))) }
         finishPhoto()
         finish(CanvasRef(CanvasKind.BUNDLED, "lemons"))
-        val before = gateway.interstitials
+        val before = settledInterstitials()
         // The 3rd fresh finish would ask again after "Not now" (ReminderAsk.SECOND_AT); this one completes Seaside.
         finish(remote("shell"))
         waitFor("the keepsake line") { runCatching { line("seaside") }.getOrNull()?.startsWith("Keepsake added") == true }

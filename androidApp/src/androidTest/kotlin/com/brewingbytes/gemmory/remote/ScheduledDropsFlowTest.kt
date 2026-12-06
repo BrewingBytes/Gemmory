@@ -101,6 +101,8 @@ class ScheduledDropsFlowTest {
 
     @Before
     fun setUp() {
+        // A streak day an earlier class earned today would open its celebration over the gallery (#101).
+        (androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as com.brewingbytes.gemmory.GemmoryApp).resetStreakForTest(celebrations = false)
         clearState()
         // T45 (DR4): the Today card and the Tomorrow line wait for the player's first finish.
         app.seedFirstFinish()
@@ -120,6 +122,7 @@ class ScheduledDropsFlowTest {
         app.resetRemoteForTest()
         app.resetMonetizationForTest()
         app.resetTodaysForTest()
+        (androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as com.brewingbytes.gemmory.GemmoryApp).resetStreakForTest()
     }
 
     private fun clearState() {

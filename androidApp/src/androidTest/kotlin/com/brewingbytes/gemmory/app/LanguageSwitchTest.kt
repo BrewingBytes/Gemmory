@@ -3,6 +3,7 @@ package com.brewingbytes.gemmory.app
 import com.brewingbytes.gemmory.LOAD_WAIT_MS
 import android.content.Context
 import android.os.Build
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
@@ -74,8 +75,17 @@ class LanguageSwitchTest {
         return session
     }
 
-    private fun waitText(text: String) =
-        compose.waitUntil(text, 10_000) { compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty() }
+    private fun waitText(text: String) = compose.waitUntil(text, 10_000) { shown(hasText(text)) }
+
+    /**
+     * Whether a node matches, counting the gap while a language switch recreates the activity as "not yet": before
+     * the new activity's setContent there is no compose hierarchy, and fetching nodes throws instead of finding none.
+     */
+    private fun shown(matcher: SemanticsMatcher, unmerged: Boolean = false): Boolean = try {
+        compose.onAllNodes(matcher, useUnmergedTree = unmerged).fetchSemanticsNodes().isNotEmpty()
+    } catch (e: IllegalStateException) {
+        if (e.message?.startsWith("No compose hierarchies found") == true) false else throw e
+    }
 
     @Test
     fun aLanguagePickedMidCanvasKeepsTheCanvasAndSwitchesItsWords() {
@@ -97,14 +107,10 @@ class LanguageSwitchTest {
         waitText("Bilder")
         compose.onNodeWithContentDescription("Einstellungen").performClick()
         compose.onNodeWithTag(LANGUAGE_TAG).performScrollTo()
-        compose.waitUntil(5_000) {
-            compose.onAllNodes(hasTestTag("settings-language-value") and hasText("Deutsch"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
-        }
+        compose.waitUntil(5_000) { shown(hasTestTag("settings-language-value") and hasText("Deutsch"), unmerged = true) }
 
         TestLanguage.set(context, "ja")
-        compose.waitUntil(10_000) {
-            compose.onAllNodes(hasTestTag("settings-language-value") and hasText("日本語"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
-        }
+        compose.waitUntil(10_000) { shown(hasTestTag("settings-language-value") and hasText("日本語"), unmerged = true) }
         assertEquals("設定", TestLanguage.text(context, R.string.settings_title))
     }
 }
