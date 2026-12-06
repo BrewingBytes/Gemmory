@@ -15,6 +15,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performCustomAccessibilityActionWithLabel
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -126,6 +127,9 @@ class AccessibilityScreensTest {
         compose.onNodeWithContentDescription("Settings").performSemanticsAction(SemanticsActions.OnClick)
         compose.waitUntil(5_000) { compose.onAllNodes(hasTestTag("settings-delete-all")).fetchSemanticsNodes().isNotEmpty() }
         android.os.SystemClock.sleep(1_500)
+        // Below the fold since Rate and Share (#210) and How to play (#211): on screen, as a player would have it.
+        compose.onNodeWithTag("settings-delete-all").performScrollTo()
+        compose.waitForIdle()
         compose.onNodeWithTag("settings-delete-all").performSemanticsAction(SemanticsActions.OnClick)
         A11yTestSupport.waitFor(5_000, "focus on the sheet title") {
             compose.waitForIdle()

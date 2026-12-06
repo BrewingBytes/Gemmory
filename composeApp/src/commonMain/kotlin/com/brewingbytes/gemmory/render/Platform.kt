@@ -24,6 +24,9 @@ internal expect fun bakedBitmap(width: Int, height: Int): BakedBitmap
  */
 internal expect fun drawCellBatch(canvas: Canvas, quads: CellQuads, paint: Paint)
 
+/** The most cells one [drawCellBatch] draws: [CellQuads.ANDROID_QUADS] on Android (its GPU drivers), the full batch on iOS. */
+internal expect val cellBatchQuads: Int
+
 /**
  * A Gaussian blur of what [this] paint draws, with Android's `BlurMaskFilter` radius ([radiusPx]); Compose has no
  * common mask filter. Both platforms are Skia's blur underneath (the end card's shadow, T53).

@@ -21,6 +21,8 @@ private class AndroidBakedBitmap(private val width: Int, height: Int) : BakedBit
     override fun set(cell: Int, argb: Int) = bitmap.setPixel(cell % width, cell / width, argb)
 }
 
+internal actual val cellBatchQuads: Int = CellQuads.ANDROID_QUADS
+
 internal actual fun drawCellBatch(canvas: Canvas, quads: CellQuads, paint: Paint) {
     if (quads.count == 0) return
     canvas.nativeCanvas.drawVertices(

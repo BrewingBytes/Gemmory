@@ -44,7 +44,8 @@ class CanvasRenderer(context: Context, private val pattern: Pattern, mystery: Bo
         make = { atlas, spec, slot, kind -> drawSprite(atlas, spec, slot, kind) },
     )
     private val src = Rect()
-    private val quads = CellQuads()
+    // Small batches: big ones crashed Mali and PowerVR drivers (CellQuads.ANDROID_QUADS).
+    private val quads = CellQuads(CellQuads.ANDROID_QUADS)
 
     private val bakePaint = Paint().apply { isFilterBitmap = false }
     private val spritePaint = Paint().apply { isFilterBitmap = true }

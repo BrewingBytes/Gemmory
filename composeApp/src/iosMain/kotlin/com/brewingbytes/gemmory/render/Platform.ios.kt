@@ -43,6 +43,9 @@ private class SkiaBakedBitmap(private val width: Int, height: Int) : BakedBitmap
     }
 }
 
+/** Skia on Metal, which the Android drivers' crash doesn't reach: the full 16-bit batch. */
+internal actual val cellBatchQuads: Int = CellQuads.MAX_QUADS
+
 internal actual fun drawCellBatch(canvas: Canvas, quads: CellQuads, paint: Paint) {
     if (quads.count == 0) return
     quads.zeroTail()

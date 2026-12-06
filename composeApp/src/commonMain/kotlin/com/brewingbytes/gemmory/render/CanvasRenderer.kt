@@ -95,7 +95,7 @@ class CanvasRenderer(
         newBucket = { spec, recycled -> Atlas.of(spec.px, pattern.palette.size, recycled) },
         make = { atlas, spec, slot, kind -> drawSprite(atlas, spec, slot, kind) },
     )
-    private val quads = CellQuads()
+    private val quads = CellQuads(cellBatchQuads)
     private val src = IntArray(2)
 
     /** The sprites this frame drew (slot × kind), in first-drawn order, to build ahead into the next bucket (#227). */
@@ -103,6 +103,12 @@ class CanvasRenderer(
     private val drawn = IntArray(drawnStamp.size)
     private var drawnCount = 0
     private var frame = 0
+
+    /** The last frame's cell draws: how many, and the most cells in one (tests pin Android's batch with these). */
+    var lastFrameBatches = 0
+        private set
+    var lastFrameLargestBatch = 0
+        private set
     private var lastCellPx = 0f
 
     /** Sprites made ahead of the zoom so far, for tests. */
@@ -159,6 +165,8 @@ class CanvasRenderer(
         val ox = viewport.offsetX
         val oy = viewport.offsetY
         val zoomDp = viewport.zoomDp
+        lastFrameBatches = 0
+        lastFrameLargestBatch = 0
         if (zoomDp < CanvasZoom.RAISED_MIN_DP) {
             // Compose's common drawImageRect takes whole-pixel destinations, so scale the canvas instead.
             canvas.save()
@@ -276,6 +284,8 @@ class CanvasRenderer(
     /** Draws the batched cells as one op from the bucket's atlas, instead of one drawImage per cell. */
     private fun drawQuads(canvas: Canvas) {
         if (quads.count == 0) return
+        lastFrameBatches++
+        lastFrameLargestBatch = maxOf(lastFrameLargestBatch, quads.count)
         drawCellBatch(canvas, quads, sprites.payload!!.paint())
         quads.reset()
     }
