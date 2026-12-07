@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  iOS's own wording (design system → iOS → Store names, F9): App Store Review Guideline 2.3.10 forbids naming another
+  platform, so on iOS these names read over the shared copy in ../../strings/. Android never reads this folder.
+  Every language has every name, with the shared string's arguments (IosStoreNamesTest).
+-->
+<resources>
+    <string name="where_found_play_search">App Store’da arama</string>
+    <string name="frame_clip_free">%1$s\'da ücretsiz</string>
+    <string name="frame_clip_store">App Store</string>
+    <string name="billing_fine_print">VIP, sen iptal edene kadar otomatik yenilenir. Ayarlar\'da Abonelikler bölümünden istediğin zaman iptal edebilirsin. VIP ve Reklamlar kaldırıldı ailenle paylaşılabilir.</string>
+    <string name="billing_purchase_failed">App Store satın almayı tamamlayamadı. Ücret alınmadı.</string>
+    <string name="billing_pending_vip">Ödeme bekleniyor. VIP, onaylanınca başlar.</string>
+    <string name="billing_pending_ads">Ödeme bekleniyor. Reklamlar, onaylanınca kapanır.</string>
+    <string name="billing_checking">App Store kontrol ediliyor…</string>
+    <string name="billing_restore_failed">App Store\'a ulaşılamadı. Tekrar dene.</string>
+    <string name="billing_opening">App Store açılıyor…</string>
+    <string name="membership_vip_unconfirmed">VIP · onaylamak için App Store\'a bağlan</string>
+    <string name="achievements_value">Game Center</string>
+    <string name="achievements_failed">Game Center\'a ulaşılamadı. Tekrar dene.</string>
+</resources>

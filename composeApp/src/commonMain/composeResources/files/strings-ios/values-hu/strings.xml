@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  iOS's own wording (design system → iOS → Store names, F9): App Store Review Guideline 2.3.10 forbids naming another
+  platform, so on iOS these names read over the shared copy in ../../strings/. Android never reads this folder.
+  Every language has every name, with the shared string's arguments (IosStoreNamesTest).
+-->
+<resources>
+    <string name="where_found_play_search">Keresés az App Store-ban</string>
+    <string name="frame_clip_free">Ingyenes az %1$s-ban</string>
+    <string name="frame_clip_store">App Store</string>
+    <string name="billing_fine_print">A VIP automatikusan megújul, amíg le nem mondod. Bármikor lemondhatod a Beállítások Előfizetések részében. A VIP és a Reklámok eltávolítva megosztható a családoddal.</string>
+    <string name="billing_purchase_failed">Az App Store nem tudta befejezni a vásárlást. Nem terheltünk meg semmit.</string>
+    <string name="billing_pending_vip">Függőben lévő fizetés. A VIP a jóváhagyás után indul.</string>
+    <string name="billing_pending_ads">Függőben lévő fizetés. A reklámok a jóváhagyás után tűnnek el.</string>
+    <string name="billing_checking">App Store ellenőrzése…</string>
+    <string name="billing_restore_failed">Az App Store nem érhető el. Próbáld újra.</string>
+    <string name="billing_opening">App Store megnyitása…</string>
+    <string name="membership_vip_unconfirmed">VIP · a megerősítéshez csatlakozz az App Store-hoz</string>
+    <string name="achievements_value">Game Center</string>
+    <string name="achievements_failed">A Game Center nem érhető el. Próbáld újra.</string>
+</resources>

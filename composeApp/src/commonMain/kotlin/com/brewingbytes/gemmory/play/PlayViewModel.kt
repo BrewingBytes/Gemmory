@@ -143,8 +143,9 @@ class PlayViewModel(private val graph: AppGraph, @Suppress("UNUSED_PARAMETER") h
         (ui as? PlayUi.Ready)?.session?.onStart()
     }
 
+    /** The app left the screen: the session flushes at once, with background time to finish ([FlushGrace], OV-5). */
     fun onStop() {
-        (ui as? PlayUi.Ready)?.session?.onStop()
+        (ui as? PlayUi.Ready)?.session?.onStop()?.let(graph.services.flushGrace::hold)
     }
 
     fun close() {

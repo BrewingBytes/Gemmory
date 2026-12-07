@@ -2,6 +2,7 @@ package com.brewingbytes.gemmory.timelapse
 
 import com.brewingbytes.gemmory.share.EncodeCanceller
 import com.brewingbytes.gemmory.storage.CanvasRef
+import com.brewingbytes.gemmory.sync.SyncLock
 import com.brewingbytes.gemmory.telemetry.Analytics
 import com.brewingbytes.gemmory.telemetry.AnalyticsEvent
 import com.brewingbytes.gemmory.telemetry.NonFatalReporter
@@ -72,7 +73,7 @@ class EncodeManager<R : EncodeJob<R>>(
 ) : EncodeCanceller {
     /** The folder the videos and partial files are in. */
     val dir = "${files.root}/$DIR"
-    private val lock = EncodeLock()
+    private val lock = SyncLock()
     private val jobs = HashMap<CanvasRef, Job>()
     private val states = HashMap<CanvasRef, MutableStateFlow<EncodeState>>()
 

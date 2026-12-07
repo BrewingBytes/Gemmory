@@ -2,7 +2,7 @@ package com.brewingbytes.gemmory.remote
 
 import com.brewingbytes.gemmory.converter.CanvasSize
 import com.brewingbytes.gemmory.policy.DayClock
-import com.brewingbytes.gemmory.storage.AtomicFiles
+import com.brewingbytes.gemmory.storage.AndroidFileStore
 import com.brewingbytes.gemmory.storage.StorageLayout
 import com.brewingbytes.gemmory.storage.SyncedWriter
 import com.brewingbytes.gemmory.telemetry.NonFatalReporter
@@ -46,7 +46,7 @@ class RemotePicturesTest {
     private val earned = mutableSetOf<String>()
 
     private fun remote(appVersion: Int = 12) = RemotePictures(
-        filesDir = tmp.root,
+        files = AndroidFileStore(tmp.root, writer),
         source = source,
         keys = listOf(TestCatalog.KEY),
         appVersion = appVersion,
@@ -55,7 +55,6 @@ class RemotePicturesTest {
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
         io = Dispatchers.IO.limitedParallelism(1),
         reporter = reporter,
-        files = AtomicFiles(writer),
         earned = { earned.toSet() },
     )
 
@@ -150,7 +149,7 @@ class RemotePicturesTest {
         assertEquals(listOf("fox"), r.ids())
         assertEquals(emptyList(), reports)
         // Never fetched and offline: no remote pictures, no error.
-        val empty = RemotePictures(tmp.newFolder(), source, listOf(TestCatalog.KEY), 12, emptySet(), DayClock({ now }) { TimeZone.UTC },
+        val empty = RemotePictures(AndroidFileStore(tmp.newFolder()), source, listOf(TestCatalog.KEY), 12, emptySet(), DayClock({ now }) { TimeZone.UTC },
             CoroutineScope(Dispatchers.Default), Dispatchers.IO.limitedParallelism(1), reporter)
         assertEquals(CheckOutcome.OFFLINE, empty.check())
         assertEquals(emptyList(), empty.ids())

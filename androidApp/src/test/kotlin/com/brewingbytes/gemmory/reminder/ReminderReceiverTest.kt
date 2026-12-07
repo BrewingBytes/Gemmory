@@ -11,6 +11,7 @@ import com.brewingbytes.gemmory.remote.FakeSource
 import com.brewingbytes.gemmory.remote.RemotePictures
 import com.brewingbytes.gemmory.remote.RemoteSchedule
 import com.brewingbytes.gemmory.remote.TestCatalog
+import com.brewingbytes.gemmory.storage.AndroidFileStore
 import com.brewingbytes.gemmory.storage.StorageLayout
 import com.brewingbytes.gemmory.telemetry.Analytics
 import com.brewingbytes.gemmory.telemetry.AnalyticsEvent
@@ -58,7 +59,7 @@ class ReminderReceiverTest {
 
     private val remote by lazy {
         RemotePictures(
-            filesDir = tmp.root,
+            files = AndroidFileStore(tmp.root),
             source = source,
             keys = listOf(TestCatalog.KEY),
             appVersion = 13,

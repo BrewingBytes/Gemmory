@@ -181,6 +181,13 @@ object RemoteCatalogs {
     const val REMOTE_MIN_APP = 11
 
     /**
+     * The version an app passes when its own build number isn't an Android versionCode (iOS, T65): it reads every
+     * field this code knows, so it is the highest of the versions above. A field that adds a version raises this too.
+     * A picture hand-stamped above it (`-PminAppVersion`) stays hidden on iOS until this code learns what it needs.
+     */
+    const val ALL_FIELDS_APP = MYSTERY_MIN_APP
+
+    /**
      * The lowest app that reads [p] right (D14): an older app would refuse the whole catalog over its colors, or show
      * a dated drop or an unearned keepsake at once. The publishing tool stamps this as the picture's `minAppVersion`.
      * Each later hiding field adds its own version here; fields an older app can safely ignore,

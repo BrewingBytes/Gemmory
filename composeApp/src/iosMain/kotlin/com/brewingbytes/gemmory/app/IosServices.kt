@@ -3,6 +3,7 @@ package com.brewingbytes.gemmory.app
 import androidx.compose.ui.graphics.ImageBitmap
 import com.brewingbytes.gemmory.ads.AdsOffAccess
 import com.brewingbytes.gemmory.ads.PlayerAccess
+import com.brewingbytes.gemmory.bundled.BundledPictures
 import com.brewingbytes.gemmory.bundled.TodaysPicks
 import com.brewingbytes.gemmory.collections.CollectionBook
 import com.brewingbytes.gemmory.completion.CompletionHooks
@@ -14,8 +15,14 @@ import com.brewingbytes.gemmory.photo.IosPhotoDecoder
 import com.brewingbytes.gemmory.photo.PhotoDecoder
 import com.brewingbytes.gemmory.photo.VisionFaceFinder
 import com.brewingbytes.gemmory.play.CanvasStore
+import com.brewingbytes.gemmory.play.FlushGrace
+import com.brewingbytes.gemmory.play.IosFlushGrace
 import com.brewingbytes.gemmory.play.PlayHooks
 import com.brewingbytes.gemmory.policy.DayClock
+import com.brewingbytes.gemmory.remote.NsUrlRemoteSource
+import com.brewingbytes.gemmory.remote.RemoteCatalogs
+import com.brewingbytes.gemmory.remote.RemoteKeys
+import com.brewingbytes.gemmory.remote.RemotePictures
 import com.brewingbytes.gemmory.remote.RemoteShelf
 import com.brewingbytes.gemmory.render.decodeImage
 import com.brewingbytes.gemmory.share.EncodeCanceller
@@ -124,11 +131,29 @@ class IosServices(cipher: PhotoCipher, private val background: BackgroundEncodes
 
     private val dayClock = DayClock(::nowMillis, ::timeZone)
 
+    /**
+     * Remote pictures (#43) over `NSURLSession` (Stage 2, T65): Android's shelf in common code, cached in Application
+     * Support's `remote/` (never backed up). iOS build numbers aren't versionCodes, so it reads the catalog as an app
+     * that knows every field ([RemoteCatalogs.ALL_FIELDS_APP]). No keepsake is earned before collections (Stage 4).
+     */
+    val remotePictures = RemotePictures(
+        files = files,
+        source = NsUrlRemoteSource(),
+        keys = RemoteKeys.PRODUCTION,
+        appVersion = RemoteCatalogs.ALL_FIELDS_APP,
+        reservedIds = BundledPictures.ALL.map { it.id }.toSet(),
+        clock = dayClock,
+        scope = appScope,
+        io = Dispatchers.IO.limitedParallelism(1),
+        reporter = reporter,
+    )
+
     override val store: CanvasStore = CanvasStore(
         files = files,
         scope = appScope,
         writer = Dispatchers.IO.limitedParallelism(1),
         bundledGrid = { picture -> resource("files/${picture.asset}") },
+        remote = remotePictures,
         // The store calls the encodes (Start over, Delete, a placement), which are made after it from the store.
         encodes = object : EncodeCanceller {
             override suspend fun cancelAndClear(ref: CanvasRef) = encodes.cancelAndClear(ref)
@@ -141,7 +166,7 @@ class IosServices(cipher: PhotoCipher, private val background: BackgroundEncodes
         words = ::shown,
     )
 
-    override val remote: RemoteShelf = NoRemoteShelf
+    override val remote: RemoteShelf = remotePictures
 
     override val todays: TodaysPicks = NoTodaysPicks
 
@@ -196,6 +221,9 @@ class IosServices(cipher: PhotoCipher, private val background: BackgroundEncodes
 
     override val completion: CompletionHooks = NoCompletionHooks
 
+    /** The canvas's `ON_STOP` save flush inside `beginBackgroundTask` (OV-5). */
+    override val flushGrace: FlushGrace = IosFlushGrace(appScope)
+
     override fun progressSharing(): ProgressShareSession =
         IosProgressSharing(encodes, vip = { access.entitlements.value.vip }, analytics = analytics)
 
@@ -220,7 +248,7 @@ class IosServices(cipher: PhotoCipher, private val background: BackgroundEncodes
         fun loadWords(tag: String): Words {
             val ours = tag.replace('_', '-')
             val read = { path: String -> resource("files/$path").decodeToString() }
-            return runCatching { Words.load(ours, read) }.getOrElse { Words.load("en", read) }
+            return runCatching { Words.load(ours, Words.IOS_FOLDER, read) }.getOrElse { Words.load("en", Words.IOS_FOLDER, read) }
         }
     }
 }

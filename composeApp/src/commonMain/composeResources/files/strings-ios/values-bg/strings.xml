@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  iOS's own wording (design system → iOS → Store names, F9): App Store Review Guideline 2.3.10 forbids naming another
+  platform, so on iOS these names read over the shared copy in ../../strings/. Android never reads this folder.
+  Every language has every name, with the shared string's arguments (IosStoreNamesTest).
+-->
+<resources>
+    <string name="where_found_play_search">Търсене в App Store</string>
+    <string name="frame_clip_free">Безплатно в %1$s</string>
+    <string name="frame_clip_store">App Store</string>
+    <string name="billing_fine_print">VIP се подновява автоматично, докато не го откажеш. Откажи по всяко време в Настройки, в Абонаменти. VIP и Без реклами могат да се споделят със семейството ти.</string>
+    <string name="billing_purchase_failed">App Store не можа да завърши покупката. Не е таксувано нищо.</string>
+    <string name="billing_pending_vip">Плащането чака. VIP започва, щом бъде одобрено.</string>
+    <string name="billing_pending_ads">Плащането чака. Рекламите изчезват, щом бъде одобрено.</string>
+    <string name="billing_checking">Проверяваме App Store…</string>
+    <string name="billing_restore_failed">Няма връзка с App Store. Опитай отново.</string>
+    <string name="billing_opening">App Store се отваря…</string>
+    <string name="membership_vip_unconfirmed">VIP · свържи се с App Store за потвърждение</string>
+    <string name="achievements_value">Game Center</string>
+    <string name="achievements_failed">Няма връзка с Game Center. Опитай отново.</string>
+</resources>
