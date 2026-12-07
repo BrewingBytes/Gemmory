@@ -67,6 +67,11 @@ final class AccessibilityAuditTests: XCTestCase {
         if screen == "settings, music on", issue.auditType == .elementDetection, issue.element == nil {
             return "music volume row read by its slider"
         }
+        // The first-time coach hint is a text label, not a control (design D12): nothing to tap, so no 44 pt target.
+        // Xcode 26's audit counts any element's frame as a hit area (27's doesn't flag it). Only this element.
+        if screen == "canvas", issue.auditType == .hitRegion, issue.element?.identifier == "coach-hint" {
+            return "coach hint is a label, not a control"
+        }
         return nil
     }
 
