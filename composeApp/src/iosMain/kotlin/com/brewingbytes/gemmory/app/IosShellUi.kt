@@ -1,6 +1,7 @@
 package com.brewingbytes.gemmory.app
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -14,30 +15,44 @@ import androidx.compose.ui.unit.IntSize
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.brewingbytes.gemmory.audio.HapticPatterns
+import com.brewingbytes.gemmory.audio.IosHaptics
+import com.brewingbytes.gemmory.audio.IosSounds
 import com.brewingbytes.gemmory.converter.Pattern
+import com.brewingbytes.gemmory.game.SoundCues
 import com.brewingbytes.gemmory.render.decodeImage
 import com.brewingbytes.gemmory.settings.AppSettings
 import com.brewingbytes.gemmory.share.ProgressShareSession
 import com.brewingbytes.gemmory.share.ShareSheet
+import com.brewingbytes.gemmory.telemetry.NonFatalReporter
 import com.brewingbytes.gemmory.timelapse.EncodeState
 import com.brewingbytes.gemmory.timelapse.IosEncodeRequest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
+import platform.CoreHaptics.CHHapticPatternPlayerProtocol
 import platform.UIKit.UIImpactFeedbackGenerator
 import platform.UIKit.UIImpactFeedbackStyle
 import platform.UIKit.UINotificationFeedbackGenerator
 import platform.UIKit.UINotificationFeedbackType
+import kotlin.random.Random
 import kotlin.time.TimeSource
 
 /**
  * The iOS shell's slots (iOS Stage 2). Haptics follow the design system's iOS table on the nearest UIKit generators.
  * The share sheet is the system's ([IosShareSheet], design D5), and the Share progress host draws the shared sheet over
- * [IosEncodes] with iOS's background copy (design D4). Still to come in Stage 2: the sounds and the Core Haptics
- * patterns of a tool's batch and the finish crescendo with the audio session. The canvas always draws the shared
- * renderer (no R10-8 legacy switch on iOS).
+ * [IosEncodes] with iOS's background copy (design D4). Sounds and the Core Haptics patterns are [IosFeedback]'s. The
+ * canvas always draws the shared renderer (no R10-8 legacy switch on iOS).
  */
-class IosShellUi(private val sheet: IosShareSheet, private val background: BackgroundEncodes) : ShellUi {
+class IosShellUi(
+    private val sheet: IosShareSheet,
+    private val background: BackgroundEncodes,
+    reporter: NonFatalReporter,
+) : ShellUi {
+    /** The placing sounds and the haptic engine, one of each for the app (the screens' feedback shares them). */
+    private val sounds by lazy { IosSounds(reporter) }
+    private val haptics by lazy { IosHaptics() }
+
     /**
      * Design D4: "Keep Gemmory open until it's done." where the encode can't go on in the background (before iOS 26),
      * the stopped-in-the-background notice, and a video finished while away waits for "Share video".
@@ -70,7 +85,7 @@ class IosShellUi(private val sheet: IosShareSheet, private val background: Backg
                 return@LaunchedEffect
             }
             lifecycle.currentStateFlow.first { it.isAtLeast(Lifecycle.State.RESUMED) }
-            sheet.open(video.path, null, request.title)
+            sheet.open(video.path, null, request.title, ShareReport.of(request))
             sharing.handled()
         }
         val picture = encode is EncodeState.Picture
@@ -84,7 +99,7 @@ class IosShellUi(private val sheet: IosShareSheet, private val background: Backg
             aspect = request.pattern.width / request.pattern.height.toFloat(),
             onCancel = sharing::cancel,
             onSharePicture = {
-                (encode as? EncodeState.Picture)?.let { sheet.open(it.path, null, request.title) }
+                (encode as? EncodeState.Picture)?.let { sheet.open(it.path, null, request.title, ShareReport.of(request)) }
                 sharing.handled()
             },
             onTryAgain = sharing::tryAgain,
@@ -94,7 +109,7 @@ class IosShellUi(private val sheet: IosShareSheet, private val background: Backg
             makingLine = encodeCopy.makingLine,
             ready = ready,
             onShareVideo = {
-                (encode as? EncodeState.Video)?.let { sheet.open(it.path, null, request.title) }
+                (encode as? EncodeState.Video)?.let { sheet.open(it.path, null, request.title, ShareReport.of(request)) }
                 sharing.handled()
             },
         )
@@ -104,8 +119,8 @@ class IosShellUi(private val sheet: IosShareSheet, private val background: Backg
     override fun rememberFinishedShare(): FinishedShare = remember {
         FinishedShare { finished, result ->
             when (result) {
-                is EncodeState.Video -> sheet.open(result.path, result.feedPath, finished.title)
-                is EncodeState.Picture -> sheet.open(result.path, null, finished.title)
+                is EncodeState.Video -> sheet.open(result.path, result.feedPath, finished.title, ShareReport.of(finished))
+                is EncodeState.Picture -> sheet.open(result.path, null, finished.title, ShareReport.of(finished))
                 else -> Unit
             }
         }
@@ -114,7 +129,9 @@ class IosShellUi(private val sheet: IosShareSheet, private val background: Backg
     @Composable
     override fun rememberFeedback(): ScreenFeedback {
         val settings = LocalAppGraph.current.settings
-        return remember { IosFeedback(settings) }
+        val feedback = remember { IosFeedback(settings, sounds, haptics) }
+        DisposableEffect(feedback) { onDispose { feedback.release() } }
+        return feedback
     }
 
     @Composable
@@ -138,49 +155,75 @@ class IosShellUi(private val sheet: IosShareSheet, private val background: Backg
 }
 
 /**
- * Haptics (design system → iOS → Haptics): the gem a `.light` impact, at most one per 40 ms like Android's tick; a
- * wrong color `.soft` and lighter than the gem; a color done and a milestone a `.success` notification. iPads without a
- * haptic engine play nothing, as UIKit does on its own.
+ * Haptics and sounds for one screen (design system, Haptics and sound, and → iOS → Haptics), each following its Settings
+ * toggle at the moment it plays. The gem a `.light` impact, at most one per 40 ms like Android's tick; a wrong color
+ * `.soft` and lighter than the gem; a color done and a milestone a `.success` notification; the batch sweep, the finish
+ * crescendo and the soft finish Core Haptics patterns of Android's shapes ([HapticPatterns]). Which take plays, and at
+ * what pitch, comes from the shared [SoundCues], as on Android. iPads without a haptic engine play no haptics, as UIKit
+ * and Core Haptics do on their own.
  */
-private class IosFeedback(private val settings: AppSettings) : ScreenFeedback {
+private class IosFeedback(private val settings: AppSettings, private val sounds: IosSounds, private val haptics: IosHaptics) : ScreenFeedback {
     private val tick = UIImpactFeedbackGenerator(UIImpactFeedbackStyle.UIImpactFeedbackStyleLight).apply { prepare() }
     private val soft = UIImpactFeedbackGenerator(UIImpactFeedbackStyle.UIImpactFeedbackStyleSoft)
     private val notify = UINotificationFeedbackGenerator()
+    private val cues = SoundCues(Random.Default) { settings.sound.value }
     private val clock = TimeSource.Monotonic.markNow()
     private var lastTickMs = -TICK_THROTTLE_MS
+
+    /** The finish crescendo while it may still be rising, so the chime doesn't add the soft finish on its peak. */
+    private var crescendo: CHHapticPatternPlayerProtocol? = null
 
     private val on: Boolean get() = settings.haptics.value
 
     override fun gemPlaced(drag: Boolean) {
         val now = clock.elapsedNow().inWholeMilliseconds
-        if (now - lastTickMs < TICK_THROTTLE_MS) return
-        lastTickMs = now
-        if (on) tick.impactOccurred()
+        if (now - lastTickMs >= TICK_THROTTLE_MS) {
+            lastTickMs = now
+            if (on) tick.impactOccurred()
+        }
+        sounds.play(cues.placed(drag))
     }
 
     override fun milestone() {
         if (on) notify.notificationOccurred(UINotificationFeedbackType.UINotificationFeedbackTypeSuccess)
+        sounds.play(cues.milestone())
     }
 
-    /** One light tick until the Core Haptics sweep (ticks every 60 ms, swelling) comes with the audio PR. */
+    /** Ticks every 60 ms swelling from 0.3 to 0.6; one light tick where the pattern can't play (Android's fallback). */
     override fun sweep(durationMs: Int) {
-        if (on) tick.impactOccurred()
+        if (!on) return
+        if (haptics.play(HapticPatterns.sweep(durationMs)) == null) tick.impactOccurred()
     }
 
-    override fun sweepClick(step: Int) = Unit
+    override fun sweepClick(step: Int) = sounds.play(cues.batchClick(step))
 
     override fun wrongColor() {
         if (on) soft.impactOccurredWithIntensity(WRONG_INTENSITY)
     }
 
-    override fun colorFinished() = milestone()
+    override fun colorFinished() {
+        if (on) notify.notificationOccurred(UINotificationFeedbackType.UINotificationFeedbackTypeSuccess)
+        sounds.play(cues.colorDone())
+    }
 
-    /** Nothing until the Core Haptics crescendo; [pictureFinished] gives the soft finish meanwhile. */
-    override fun crescendo() = Unit
+    override fun crescendo() {
+        crescendo = if (on) haptics.play(HapticPatterns.crescendo()) else null
+    }
 
-    /** The soft finish haptic (Android's 400 ms soft vibration). */
+    /** The chime with its fifth and octave, and the 400 ms soft buzz unless the [crescendo] is peaking on it. */
     override fun pictureFinished() {
-        if (on) soft.impactOccurred()
+        sounds.play(cues.finish())
+        if (crescendo != null) {
+            crescendo = null
+            return
+        }
+        if (on && haptics.play(HapticPatterns.softFinish()) == null) soft.impactOccurred()
+    }
+
+    /** Also stops a crescendo still rising when the completion screen is left mid-sequence. */
+    fun release() {
+        crescendo?.let(haptics::stop)
+        crescendo = null
     }
 
     private companion object {

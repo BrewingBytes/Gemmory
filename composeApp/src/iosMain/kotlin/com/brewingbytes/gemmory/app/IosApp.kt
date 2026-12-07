@@ -22,7 +22,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
+import com.brewingbytes.gemmory.audio.IosMusic
 import com.brewingbytes.gemmory.completion.CompletionScreen
+import com.brewingbytes.gemmory.game.MusicRules
 import com.brewingbytes.gemmory.completion.CompletionViewModel
 import com.brewingbytes.gemmory.completion.isFresh
 import com.brewingbytes.gemmory.completion.left
@@ -53,11 +55,11 @@ import platform.Foundation.NSBundle
  * and the 300 ms push (design system → iOS → Back). Routes of later stages (Paywall, streak) go back to the gallery.
  */
 @Composable
-fun IosApp(services: IosServices, graph: AppGraph, picker: PhotoPicking, shell: IosShellUi) {
+fun IosApp(services: IosServices, graph: AppGraph, picker: PhotoPicking, shell: IosShellUi, music: IosMusic) {
     CompositionLocalProvider(LocalAppGraph provides graph, LocalShellUi provides shell) {
         GemmoryTheme(graph.words) {
             val stack = rememberSaveable(saver = BackStack.saver) { BackStack() }
-            Routes(stack, services, picker)
+            Routes(stack, services, picker, music)
         }
     }
 }
@@ -66,7 +68,7 @@ fun IosApp(services: IosServices, graph: AppGraph, picker: PhotoPicking, shell: 
 private data class Shown(val route: Route, val depth: Int)
 
 @Composable
-private fun Routes(stack: BackStack, services: IosServices, picker: PhotoPicking) {
+private fun Routes(stack: BackStack, services: IosServices, picker: PhotoPicking, music: IosMusic) {
     val photoFlow = graphViewModel { PhotoFlowViewModel(this, it) }
     val gallery = graphViewModel { GalleryViewModel(this, it) }
     val completion = graphViewModel { CompletionViewModel(this, it) }
@@ -108,6 +110,21 @@ private fun Routes(stack: BackStack, services: IosServices, picker: PhotoPicking
         if (inPhotoFlow && !photoFlow.hasDraft) stack.dropPhotoFlow()
     }
     LaunchedEffect(top is Route.Completion) { if (top !is Route.Completion) completion.onLeft() }
+    LaunchedEffect(top) { if (top is Route.Canvas) music.canvasOpened() }
+
+    // The one-time "Music is playing" chip (T42, D24), as on Android. No reminder ask, review or rewarded sheet
+    // comes back to the gallery on iOS yet, so nothing makes it wait.
+    val settings = LocalAppGraph.current.settings
+    val musicPlaying by music.playing.collectAsStateWithLifecycle()
+    var musicChip by remember { mutableStateOf(false) }
+    LaunchedEffect(top == Route.Gallery, musicPlaying) {
+        if (top != Route.Gallery) {
+            musicChip = false
+        } else if (MusicRules.showChip(settings.musicChipShown, musicPlaying, onGallery = true, sheetUp = false)) {
+            settings.musicChipShown()
+            musicChip = true
+        }
+    }
 
     val freshCompletion = top is Route.Completion && completion.fresh.isFresh(top)
     NavigationBackHandler(
@@ -155,6 +172,9 @@ private fun Routes(stack: BackStack, services: IosServices, picker: PhotoPicking
                     inventory = inventory,
                     onWatchFills = { scope.launch { services.adsOff.earnFills() } },
                     giftPopupBlocked = true,
+                    musicChip = musicChip,
+                    onMusicChipGone = { musicChip = false },
+                    onMusicOff = { settings.setMusic(false) },
                 )
             }
             Route.Settings -> SettingsScreen(
