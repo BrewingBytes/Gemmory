@@ -21,6 +21,9 @@ final class AccessibilityAuditTests: XCTestCase {
 
         starter.tap()
         XCTAssertTrue(app.descendants(matching: .any)["play-canvas"].waitForExistence(timeout: 20), "the starter didn't open")
+        // The first-time coach hint fades after 6 s (design D12); a slow runner's audit outlasts it, and an issue whose
+        // element vanished can't be read. Audit the canvas once it's gone, as a player sees it from then on.
+        XCTAssertTrue(app.descendants(matching: .any)["coach-hint"].waitForNonExistence(timeout: 15), "the coach hint didn't fade")
         settle()
         try audit(app, screen: "canvas")
 
@@ -48,7 +51,8 @@ final class AccessibilityAuditTests: XCTestCase {
     /// Audits what shows now; each issue not [accepted] is a failure naming the screen, the kind and the element.
     private func audit(_ app: XCUIApplication, screen: String) throws {
         try app.performAccessibilityAudit(for: .all) { issue in
-            let element = issue.element.map { "\($0.elementType.rawValue) '\($0.label)' \($0.identifier)" } ?? "no element"
+            // Reading a vanished element fails the test with "No matches found"; name it as gone instead.
+            let element = issue.element.map { $0.exists ? "\($0.elementType.rawValue) '\($0.label)' \($0.identifier)" : "an element gone by now" } ?? "no element"
             let line = "\(screen): \(issue.auditType) \(issue.compactDescription) — \(element)"
             if let reason = Self.accepted(issue, screen: screen) {
                 print("accessibility audit, accepted (\(reason)): \(line)")
@@ -66,11 +70,6 @@ final class AccessibilityAuditTests: XCTestCase {
         // sees visible text without an element. Only with the row showing; the "settings" pass without it accepts nothing.
         if screen == "settings, music on", issue.auditType == .elementDetection, issue.element == nil {
             return "music volume row read by its slider"
-        }
-        // The first-time coach hint is a text label, not a control (design D12): nothing to tap, so no 44 pt target.
-        // Xcode 26's audit counts any element's frame as a hit area (27's doesn't flag it). Only this element.
-        if screen == "canvas", issue.auditType == .hitRegion, issue.element?.identifier == "coach-hint" {
-            return "coach hint is a label, not a control"
         }
         return nil
     }
