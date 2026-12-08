@@ -29,7 +29,13 @@ final class AccessibilityAuditTests: XCTestCase {
 
         app.buttons["Back"].firstMatch.tap()
         XCTAssertTrue(starter.waitForExistence(timeout: 10))
-        app.buttons["Settings"].firstMatch.tap()
+        // The starter exists while the canvas still slides away; a Settings tap then finds a button with no frame yet
+        // ("hit point {inf, inf}"). Tap once the canvas is gone and the button can take it.
+        XCTAssertTrue(app.descendants(matching: .any)["play-canvas"].waitForNonExistence(timeout: 10), "the canvas didn't close")
+        settle()
+        let settings = app.buttons["Settings"].firstMatch
+        XCTAssertTrue(settings.wait(for: \.isHittable, toEqual: true, timeout: 10), "Settings can't be tapped")
+        settings.tap()
         let howToPlay = app.descendants(matching: .any)["settings-how-to-play"]
         XCTAssertTrue(howToPlay.waitForExistence(timeout: 10), "Settings has no How to play row")
         settle()

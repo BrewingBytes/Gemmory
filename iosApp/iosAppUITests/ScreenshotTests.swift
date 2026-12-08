@@ -32,7 +32,11 @@ final class ScreenshotTests: XCTestCase {
             settle()
             shoot("2b-music-chip")
         }
-        app.buttons["Settings"].firstMatch.tap()
+        // Not while the canvas still slides away: the button has no frame yet then (AccessibilityAuditTests).
+        XCTAssertTrue(app.descendants(matching: .any)["play-canvas"].waitForNonExistence(timeout: 10), "the canvas didn't close")
+        let settings = app.buttons["Settings"].firstMatch
+        XCTAssertTrue(settings.wait(for: \.isHittable, toEqual: true, timeout: 10), "Settings can't be tapped")
+        settings.tap()
         let howToPlay = app.descendants(matching: .any)["settings-how-to-play"]
         XCTAssertTrue(howToPlay.waitForExistence(timeout: 10), "Settings has no How to play row")
         settle()
