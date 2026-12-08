@@ -2,12 +2,15 @@ package com.brewingbytes.gemmory.remote
 
 import com.brewingbytes.gemmory.policy.DayClock
 import com.brewingbytes.gemmory.save.Decoded
-import com.brewingbytes.gemmory.storage.AtomicFiles
+import com.brewingbytes.gemmory.storage.FileStore
+import com.brewingbytes.gemmory.storage.FileStoreException
 import com.brewingbytes.gemmory.storage.StorageLayout
+import com.brewingbytes.gemmory.sync.SyncLock
 import com.brewingbytes.gemmory.telemetry.NonFatalReporter
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -17,19 +20,18 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.datetime.LocalDate
-import java.io.File
-import java.io.IOException
-import kotlin.coroutines.coroutineContext
+import kotlin.concurrent.Volatile
 
 /** How a check ended. */
 enum class CheckOutcome { NOT_DUE, UPDATED, UNCHANGED, INCOMPLETE, OFFLINE, FAILED }
 
 /** A remote-picture problem for Crashlytics: a code and an id, never a URL with user data (there is none). */
-class RemotePictureException(message: String, cause: Throwable? = null) : IOException(message, cause)
+class RemotePictureException(message: String, cause: Throwable? = null) : Exception(message, cause)
 
 /**
  * Remote pictures (#43): a signed catalog of finished grids in the repo's `pictures/v1/` folder, checked once a day
  * while the Gallery shows, cached under [StorageLayout.REMOTE] (never backed up) and played like bundled pictures.
+ * Common code since iOS Stage 2 (T65), over the app's [FileStore] with the same paths and bytes as before.
  *
  * Every catalog is checked ([RemoteCatalogs.check]: signature, format, rollback, ids) before anything is stored, and
  * every grid ([RemoteCatalogs.checkGrid]: SHA-256, file, CRC, shape) before it's written and again when it's read.
@@ -41,8 +43,8 @@ class RemotePictureException(message: String, cause: Throwable? = null) : IOExce
  * [listed] and [grid] leave them out, and only the Tomorrow line reads tomorrow's ([tomorrow], [tomorrowGrid]).
  * A collection's keepsake (T37) is hidden the same way until [earned] names it.
  */
-class RemotePictures internal constructor(
-    filesDir: File,
+class RemotePictures(
+    private val files: FileStore,
     private val source: RemoteSource,
     private val keys: List<ByteArray>,
     private val appVersion: Int,
@@ -52,14 +54,16 @@ class RemotePictures internal constructor(
     private val scope: CoroutineScope,
     private val io: CoroutineDispatcher,
     private val reporter: NonFatalReporter = NonFatalReporter.Logcat,
-    private val files: AtomicFiles = AtomicFiles(),
     /** The keepsakes earned so far (T37, the picture unlocks): any other `rewardOf` entry stays hidden. */
     private val earned: () -> Set<String> = { emptySet() },
 ) : RemoteCatalogView, RemoteShelf {
-    private val catalogFile = File(filesDir, StorageLayout.REMOTE_CATALOG)
-    private val signatureFile = File(filesDir, StorageLayout.REMOTE_SIGNATURE)
-    private val stateFile = File(filesDir, StorageLayout.REMOTE_STATE)
-    private val gridsDir = File(filesDir, StorageLayout.REMOTE_GRIDS)
+    private val catalogFile = StorageLayout.REMOTE_CATALOG
+    private val signatureFile = StorageLayout.REMOTE_SIGNATURE
+    private val stateFile = StorageLayout.REMOTE_STATE
+    private val gridsDir = StorageLayout.REMOTE_GRIDS
+
+    /** Guards [snapshot]'s first load and [job]. */
+    private val lock = SyncLock()
 
     /** What the gallery reads; replaced whole, so a reader never sees half a check. */
     private class Snapshot(val catalog: RemoteCatalog?, val ready: Set<String>, val state: RemoteState)
@@ -82,7 +86,7 @@ class RemotePictures internal constructor(
      */
     val checksEnded: StateFlow<Int> = _checksEnded.asStateFlow()
 
-    private fun current(): Snapshot = snapshot ?: synchronized(this) { snapshot ?: load().also { snapshot = it } }
+    private fun current(): Snapshot = snapshot ?: lock.locked { snapshot ?: load().also { snapshot = it } }
 
     /** Downloaded and verified, dated or not, hidden or not. */
     private fun stored(): List<RemotePicture> = current().let { s -> s.catalog?.pictures.orEmpty().filter { it.id in s.ready } }
@@ -148,8 +152,8 @@ class RemotePictures internal constructor(
     private fun verifiedGrid(picture: RemotePicture): ByteArray? {
         val id = picture.id
         val bytes = try {
-            gridFile(id).takeIf { it.isFile }?.readBytes()
-        } catch (e: IOException) {
+            files.read(gridFile(id))
+        } catch (e: FileStoreException) {
             reporter.report(RemotePictureException("grid read $id", e))
             null
         } ?: return null
@@ -172,9 +176,8 @@ class RemotePictures internal constructor(
     }
 
     /** Starts a check in the background when one is due (a day since the last success, an hour since the last try). */
-    @Synchronized
-    override fun checkIfDue() {
-        if (job?.isActive == true || !RemoteSchedule.isDue(current().state, clock.nowMillis())) return
+    override fun checkIfDue() = lock.locked {
+        if (job?.isActive == true || !RemoteSchedule.isDue(current().state, clock.nowMillis())) return@locked
         job = scope.launch {
             if (check() == CheckOutcome.UPDATED) _updates.update { it + 1 }
             _checksEnded.update { it + 1 }
@@ -188,7 +191,7 @@ class RemotePictures internal constructor(
      * Gallery visit runs the full check. True when it gave up.
      */
     suspend fun checkForReminder(timeoutMs: Long = REMINDER_CHECK_MS): Boolean {
-        val running = synchronized(this) {
+        val running = lock.locked {
             job?.takeIf { it.isActive } ?: if (!RemoteSchedule.isDue(current().state, clock.nowMillis())) {
                 null
             } else {
@@ -204,8 +207,7 @@ class RemotePictures internal constructor(
     }
 
     /** Stops a running check: a canvas is opening, and nothing downloads during play. It retries on the next Gallery visit. */
-    @Synchronized
-    fun pause() {
+    fun pause() = lock.locked {
         job?.cancel()
         job = null
     }
@@ -234,7 +236,7 @@ class RemotePictures internal constructor(
                 etag = state.etag
             }
             is Fetched.Body -> {
-                coroutineContext.ensureActive()
+                currentCoroutineContext().ensureActive()
                 val sig = when (val s = source.fetch(SIGNATURE, null, SIGNATURE_MAX_BYTES)) {
                     is Fetched.Body -> s.bytes
                     else -> return@withContext problem("signature", s)
@@ -255,7 +257,7 @@ class RemotePictures internal constructor(
         var offline = false
         val ready = HashSet<String>()
         for (picture in catalog.pictures) {
-            coroutineContext.ensureActive()
+            currentCoroutineContext().ensureActive()
             if (cachedGridIsGood(picture)) {
                 ready += picture.id
                 continue
@@ -276,7 +278,7 @@ class RemotePictures internal constructor(
         }
 
         if (catalogBytes != null && signatureBytes != null) {
-            gridsDir.mkdirs()
+            files.mkdirs(gridsDir)
             val stored = write(signatureFile, signatureBytes, "signature") && write(catalogFile, catalogBytes, "catalog")
             if (!stored) {
                 update(Snapshot(start.catalog, start.ready, state))
@@ -284,7 +286,7 @@ class RemotePictures internal constructor(
             }
         }
         val gone = RemotePictureRules.withdrawn(gridIdsOnDisk(), catalog)
-        gone.forEach { gridFile(it).delete() }
+        gone.forEach { files.delete(gridFile(it)) }
 
         if (complete) state = state.succeeded(now, today(), etag, catalog)
         update(Snapshot(catalog, ready, state))
@@ -298,28 +300,26 @@ class RemotePictures internal constructor(
 
     private fun today(): LocalDate = LocalDate.fromEpochDays(clock.today())
 
-    private fun gridFile(id: String) = File(gridsDir, "$id.gmrg")
+    private fun gridFile(id: String) = "$gridsDir/$id.gmrg"
 
     private fun gridIdsOnDisk(): Set<String> =
-        gridsDir.listFiles { f -> f.isFile && f.name.endsWith(".gmrg") }?.map { it.name.removeSuffix(".gmrg") }?.toSet().orEmpty()
+        files.list(gridsDir).filter { it.endsWith(".gmrg") && !files.isDirectory("$gridsDir/$it") }.map { it.removeSuffix(".gmrg") }.toSet()
 
     private fun cachedGridIsGood(picture: RemotePicture): Boolean {
-        val file = gridFile(picture.id)
-        if (!file.isFile) return false
         val bytes = try {
-            file.readBytes()
-        } catch (_: IOException) {
-            return false
-        }
+            files.read(gridFile(picture.id))
+        } catch (_: FileStoreException) {
+            null
+        } ?: return false
         return RemoteCatalogs.checkGrid(picture, bytes) is GridCheck.Ok
     }
 
-    private fun write(file: File, bytes: ByteArray, what: String): Boolean = try {
-        file.parentFile?.mkdirs()
-        files.write(file, bytes)
+    private fun write(path: String, bytes: ByteArray, what: String): Boolean = try {
+        files.mkdirs(path.substringBeforeLast('/'))
+        files.writeAtomic(path, bytes)
         true
-    } catch (e: IOException) {
-        val kind = if (AtomicFiles.isDiskFull(e)) "disk full" else "write failed"
+    } catch (e: FileStoreException) {
+        val kind = if (e.diskFull) "disk full" else "write failed"
         reporter.report(RemotePictureException("$what: $kind", e))
         false
     }
@@ -333,7 +333,7 @@ class RemotePictures internal constructor(
         is Fetched.Failed -> if (fetched.offline) {
             CheckOutcome.OFFLINE
         } else {
-            reporter.report(RemotePictureException("$what: ${fetched.error.javaClass.simpleName}", fetched.error))
+            reporter.report(RemotePictureException("$what: ${fetched.error::class.simpleName}", fetched.error))
             CheckOutcome.FAILED
         }
         is Fetched.HttpError -> failed("$what: HTTP ${fetched.code}")
@@ -345,9 +345,9 @@ class RemotePictures internal constructor(
     private fun update(next: Snapshot) {
         snapshot = next
         try {
-            stateFile.parentFile?.mkdirs()
-            files.write(stateFile, RemoteStateCodec.encode(next.state))
-        } catch (e: IOException) {
+            files.mkdirs(stateFile.substringBeforeLast('/'))
+            files.writeAtomic(stateFile, RemoteStateCodec.encode(next.state))
+        } catch (e: FileStoreException) {
             reporter.report(RemotePictureException("state: write failed", e))
         }
     }
@@ -355,13 +355,15 @@ class RemotePictures internal constructor(
     /** The cache as last stored: the catalog is re-verified (it's small), grids are checked when read. */
     private fun load(): Snapshot {
         val state = try {
-            stateFile.takeIf { it.isFile }?.readBytes()?.let { RemoteStateCodec.decode(it) as? Decoded.Ok }?.value
-        } catch (_: IOException) {
+            files.read(stateFile)?.let { RemoteStateCodec.decode(it) as? Decoded.Ok }?.value
+        } catch (_: FileStoreException) {
             null
         } ?: RemoteState()
         val catalog = try {
-            if (catalogFile.isFile && signatureFile.isFile) {
-                when (val c = RemoteCatalogs.check(catalogFile.readBytes(), signatureFile.readBytes(), keys, appVersion, null, reservedIds)) {
+            val catalogBytes = files.read(catalogFile)
+            val signatureBytes = files.read(signatureFile)
+            if (catalogBytes != null && signatureBytes != null) {
+                when (val c = RemoteCatalogs.check(catalogBytes, signatureBytes, keys, appVersion, null, reservedIds)) {
                     is CatalogCheck.Ok -> c.catalog
                     is CatalogCheck.Refused -> {
                         reporter.report(RemotePictureException("cached catalog: ${c.reason.code}"))
@@ -371,7 +373,7 @@ class RemotePictures internal constructor(
             } else {
                 null
             }
-        } catch (e: IOException) {
+        } catch (e: FileStoreException) {
             reporter.report(RemotePictureException("cached catalog: read failed", e))
             null
         }

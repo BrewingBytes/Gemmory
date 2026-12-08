@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  iOS's own wording (design system → iOS → Store names, F9): App Store Review Guideline 2.3.10 forbids naming another
+  platform, so on iOS these names read over the shared copy in ../../strings/. Android never reads this folder.
+  Every language has every name, with the shared string's arguments (IosStoreNamesTest).
+-->
+<resources>
+    <string name="where_found_play_search">Căutând în App Store</string>
+    <string name="frame_clip_free">Gratuit în %1$s</string>
+    <string name="frame_clip_store">App Store</string>
+    <string name="billing_fine_print">VIP se reînnoiește automat până îl anulezi. Îl poți anula oricând din Configurări, la Abonamente. VIP și Fără reclame pot fi partajate cu familia ta.</string>
+    <string name="billing_purchase_failed">App Store n-a putut finaliza achiziția. Nu ți s-a luat nimic.</string>
+    <string name="billing_pending_vip">Plată în așteptare. VIP începe imediat ce e aprobată.</string>
+    <string name="billing_pending_ads">Plată în așteptare. Reclamele dispar imediat ce e aprobată.</string>
+    <string name="billing_checking">Verificăm App Store…</string>
+    <string name="billing_restore_failed">App Store nu răspunde. Încearcă din nou.</string>
+    <string name="billing_opening">Se deschide App Store…</string>
+    <string name="membership_vip_unconfirmed">VIP · conectează-te la App Store pentru confirmare</string>
+    <string name="achievements_value">Game Center</string>
+    <string name="achievements_failed">Game Center nu răspunde. Încearcă din nou.</string>
+</resources>

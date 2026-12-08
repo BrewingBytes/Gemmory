@@ -29,6 +29,7 @@ import com.brewingbytes.gemmory.telemetry.Analytics
 import com.brewingbytes.gemmory.telemetry.AnalyticsEvent
 import com.brewingbytes.gemmory.telemetry.NonFatalReporter
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -102,6 +103,24 @@ class PlayViewModelTest {
         for (cell in 0 until session.cellCount) place(session, cell)
 
         assertEquals(listOf("BUNDLED/starter"), services.finished)
+        vm.close()
+    }
+
+    /** OV-5: the app leaving the screen flushes at once, and the platform holds the app until the write is done. */
+    @Test
+    fun stoppingHandsTheSaveFlushToThePlatformsGrace() = runTest(main) {
+        val services = FakeServices(this)
+        val vm = PlayViewModel(AppGraph(services), SavedStateHandle())
+        vm.open(starter)
+        val session = ready(vm)
+        place(session, 0)
+
+        vm.onStop()
+
+        val flush = services.held.single()
+        advanceUntilIdle()
+        assertTrue(flush.isCompleted)
+        assertTrue(services.files.exists("${services.store.repository.dirOf(starter)}/save"), "the placement reached the disk")
         vm.close()
     }
 
@@ -189,6 +208,7 @@ class PlayViewModelTest {
         val firstGems = mutableListOf<Pair<Int, Int>>()
         val spent = mutableListOf<Pair<Item, String>>()
         val finished = mutableListOf<String>()
+        val held = mutableListOf<Deferred<Unit>>()
         var gemsSeen = 0
         private var firstGemTold = false
         private var dayTold = false
@@ -205,6 +225,8 @@ class PlayViewModelTest {
         override fun keyValue(name: String): KeyValueStore = stores.getOrPut(name) { MemoryStore(name) }
 
         override val files = MemoryFileStore()
+
+        override val flushGrace = FlushGrace { held += it }
 
         override val cache get() = error("not used")
 

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  iOS's own wording (design system → iOS → Store names, F9): App Store Review Guideline 2.3.10 forbids naming another
+  platform, so on iOS these names read over the shared copy in ../../strings/. Android never reads this folder.
+  Every language has every name, with the shared string's arguments (IosStoreNamesTest).
+-->
+<resources>
+    <string name="where_found_play_search">App Storeで検索</string>
+    <string name="frame_clip_free">%1$sで無料</string>
+    <string name="frame_clip_store">App Store</string>
+    <string name="billing_fine_print">VIPは解約するまで自動更新されます。「設定」の「サブスクリプション」からいつでも解約できます。VIPと広告なしは家族と共有できます。</string>
+    <string name="billing_purchase_failed">App Storeで購入を完了できませんでした。請求は発生していません。</string>
+    <string name="billing_pending_vip">支払い保留中です。承認されるとVIPが始まります。</string>
+    <string name="billing_pending_ads">支払い保留中です。承認されると広告が消えます。</string>
+    <string name="billing_checking">App Storeを確認中…</string>
+    <string name="billing_restore_failed">App Storeに接続できませんでした。もう一度お試しください。</string>
+    <string name="billing_opening">App Store を開いています…</string>
+    <string name="membership_vip_unconfirmed">VIP・確認のためApp Storeに接続してください</string>
+    <string name="achievements_value">Game Center</string>
+    <string name="achievements_failed">Game Centerに接続できませんでした。もう一度お試しください。</string>
+</resources>

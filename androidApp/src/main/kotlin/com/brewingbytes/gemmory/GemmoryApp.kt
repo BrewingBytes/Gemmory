@@ -494,7 +494,7 @@ class GemmoryApp : Application() {
         appVersion: Int = BuildConfig.VERSION_CODE,
     ) =
         RemotePictures(
-            filesDir = filesDir,
+            files = AndroidFileStore(filesDir),
             source = source,
             keys = keys,
             appVersion = appVersion,

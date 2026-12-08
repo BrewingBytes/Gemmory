@@ -26,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -171,10 +172,12 @@ fun SettingsScreen(onBack: () -> Unit, version: String, slots: SettingsSlots = S
                 verticalAlignment = Alignment.CenterVertically,
             ) { Text(words.text("settings_privacy_policy"), style = GemType.body, color = GemColors.Bone) }
             slots.debug()
+            // One element, "Version, 1.1.1": a bare version number alone isn't a readable label (iOS audit, F15).
             Row(
                 Modifier
                     .fillMaxWidth()
                     .heightIn(min = 56.dp)
+                    .semantics(mergeDescendants = true) {}
                     .padding(horizontal = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {

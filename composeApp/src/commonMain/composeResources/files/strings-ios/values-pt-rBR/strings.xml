@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  iOS's own wording (design system → iOS → Store names, F9): App Store Review Guideline 2.3.10 forbids naming another
+  platform, so on iOS these names read over the shared copy in ../../strings/. Android never reads this folder.
+  Every language has every name, with the shared string's arguments (IosStoreNamesTest).
+-->
+<resources>
+    <string name="where_found_play_search">Busca na App Store</string>
+    <string name="frame_clip_free">Grátis na %1$s</string>
+    <string name="frame_clip_store">App Store</string>
+    <string name="billing_fine_print">O VIP é renovado automaticamente até você cancelar. Cancele quando quiser em Ajustes, em Assinaturas. VIP e Anúncios removidos podem ser compartilhados com sua família.</string>
+    <string name="billing_purchase_failed">A App Store não conseguiu concluir a compra. Nada foi cobrado.</string>
+    <string name="billing_pending_vip">Pagamento pendente. O VIP começa assim que for aprovado.</string>
+    <string name="billing_pending_ads">Pagamento pendente. Os anúncios somem assim que for aprovado.</string>
+    <string name="billing_checking">Verificando a App Store…</string>
+    <string name="billing_restore_failed">Não foi possível acessar a App Store. Tente de novo.</string>
+    <string name="billing_opening">Abrindo a App Store…</string>
+    <string name="membership_vip_unconfirmed">VIP · conecte-se à App Store para confirmar</string>
+    <string name="achievements_value">Game Center</string>
+    <string name="achievements_failed">Não foi possível acessar o Game Center. Tente de novo.</string>
+</resources>

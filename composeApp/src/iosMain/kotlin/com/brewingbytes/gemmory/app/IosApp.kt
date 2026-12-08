@@ -110,7 +110,11 @@ private fun Routes(stack: BackStack, services: IosServices, picker: PhotoPicking
         if (inPhotoFlow && !photoFlow.hasDraft) stack.dropPhotoFlow()
     }
     LaunchedEffect(top is Route.Completion) { if (top !is Route.Completion) completion.onLeft() }
-    LaunchedEffect(top) { if (top is Route.Canvas) music.canvasOpened() }
+    LaunchedEffect(top is Route.Canvas) {
+        // Remote pictures (#43): nothing downloads during play. A running check stops; the next Gallery visit retries.
+        if (top is Route.Canvas) services.remotePictures.pause()
+        if (top is Route.Canvas) music.canvasOpened()
+    }
 
     // The one-time "Music is playing" chip (T42, D24), as on Android. No reminder ask, review or rewarded sheet
     // comes back to the gallery on iOS yet, so nothing makes it wait.

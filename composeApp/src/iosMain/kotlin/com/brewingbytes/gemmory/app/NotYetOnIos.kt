@@ -13,7 +13,6 @@ import com.brewingbytes.gemmory.policy.ReminderCanvas
 import com.brewingbytes.gemmory.policy.StreakState
 import com.brewingbytes.gemmory.policy.WhereFoundAnswer
 import com.brewingbytes.gemmory.remote.RemotePicture
-import com.brewingbytes.gemmory.remote.RemoteShelf
 import com.brewingbytes.gemmory.storage.CanvasRef
 import com.brewingbytes.gemmory.streak.StreakSnapshot
 import com.brewingbytes.gemmory.streak.StreakSource
@@ -24,25 +23,6 @@ import kotlinx.coroutines.flow.StateFlow
  * The services iOS doesn't have yet (T65 onward, gemmory-ios.md stages): each does what Android does with the feature
  * absent, so the core loop runs without it. Each goes when its stage brings the real one.
  */
-
-/** No remote pictures until `RemoteSource` on NSURLSession (Stage 2, a later PR): the bundled shelf only. */
-internal object NoRemoteShelf : RemoteShelf {
-    override val updates: StateFlow<Int> = MutableStateFlow(0)
-
-    override fun checkIfDue() = Unit
-
-    override fun listed(): List<RemotePicture> = emptyList()
-
-    override fun drops(): Set<String> = emptySet()
-
-    override fun todaysDrops(): Set<String> = emptySet()
-
-    override fun isNew(id: String): Boolean = false
-
-    override fun tomorrowGrid(): ByteArray? = null
-
-    override fun opened(id: String) = Unit
-}
 
 /** No Today's picture until retention parity (Stage 4, T67). */
 internal object NoTodaysPicks : TodaysPicks {

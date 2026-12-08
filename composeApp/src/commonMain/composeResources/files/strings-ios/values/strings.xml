@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  iOS's own wording (design system → iOS → Store names, F9): App Store Review Guideline 2.3.10 forbids naming another
+  platform, so on iOS these names read over the shared copy in ../../strings/. Android never reads this folder.
+  Every language has every name, with the shared string's arguments (IosStoreNamesTest).
+-->
+<resources>
+    <!-- T56: where the player found Gemmory, searching the store. -->
+    <string name="where_found_play_search">Searching the App Store</string>
+    <!-- A founder clip's store lockup (#144); %1$s: frame_clip_store. Android-only today; kept neutral for iOS. -->
+    <string name="frame_clip_free">Free on the %1$s</string>
+    <string name="frame_clip_store">App Store</string>
+    <!-- Paywall fine print (design D7): Apple's subscriptions live in Settings; VIP and Ads removed have Family Sharing on. -->
+    <string name="billing_fine_print">VIP renews automatically until you cancel. Cancel anytime in Settings, under Subscriptions. VIP and Ads removed can be shared with your family.</string>
+    <string name="billing_purchase_failed">The App Store couldn\'t finish the purchase. You weren\'t charged.</string>
+    <!-- Ask to Buy or a bank's check (design D7). -->
+    <string name="billing_pending_vip">Payment pending. VIP starts once it\'s approved.</string>
+    <string name="billing_pending_ads">Payment pending. Ads turn off once it\'s approved.</string>
+    <string name="billing_checking">Checking the App Store…</string>
+    <string name="billing_restore_failed">Couldn\'t reach the App Store. Try again.</string>
+    <string name="billing_opening">Opening the App Store…</string>
+    <string name="membership_vip_unconfirmed">VIP · connect to the App Store to confirm</string>
+    <!-- The Settings Achievements row (design D9): Game Center replaces Play Games. -->
+    <string name="achievements_value">Game Center</string>
+    <string name="achievements_failed">Couldn\'t reach Game Center. Try again.</string>
+</resources>

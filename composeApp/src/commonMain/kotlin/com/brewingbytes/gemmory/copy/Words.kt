@@ -12,7 +12,11 @@ import org.jetbrains.compose.resources.ExperimentalResourceApi
  *
  * Android code outside shared UI keeps reading `R.string` through `Strings`, from the same files.
  */
-class Words(private val xml: StringsXml, private val formats: LocaleFormats) {
+class Words(
+    /** The resolved copy: every name with the text this platform shows. */
+    val xml: StringsXml,
+    private val formats: LocaleFormats,
+) {
     /** The language tag shown ("en", "pt-BR"). */
     val tag: String get() = xml.tag
 
@@ -41,17 +45,29 @@ class Words(private val xml: StringsXml, private val formats: LocaleFormats) {
         /** Where the language folders live under `composeResources/files/`. */
         const val FOLDER = "strings"
 
-        /** The file of [tag] under `composeResources/files/`. */
-        fun path(tag: String): String = "$FOLDER/${StringsXml.folderOf(tag)}/strings.xml"
+        /**
+         * iOS's own wording (design system → iOS → Store names, F9; App Store Review Guideline 2.3.10): the same names
+         * as [FOLDER] with the store-neutral or App Store text, in every language, read over the shared copy on iOS
+         * only. Android's aapt reads [FOLDER] as res and never this folder.
+         */
+        const val IOS_FOLDER = "strings-ios"
+
+        /** The file of [tag] under `composeResources/files/`, in [folder]. */
+        fun path(tag: String, folder: String = FOLDER): String = "$folder/${StringsXml.folderOf(tag)}/strings.xml"
 
         /**
          * [tag]'s words over English, as Android falls back to `values/`; [read] returns a file under
-         * `composeResources/files/` by its [path]. Android reads them synchronously from its assets.
+         * `composeResources/files/` by its [path]. Android reads them synchronously from its assets. With [overlay]
+         * (iOS: [IOS_FOLDER]), that folder's [tag] over its English wins over both: a platform's wording comes before
+         * the language's shared one.
          */
-        fun load(tag: String, read: (path: String) -> String): Words {
-            val base = StringsXml.parse("en", read(path("en")))
-            val shown = if (tag == "en") base else StringsXml.parse(tag, read(path(tag))).over(base)
-            return Words(shown, LocaleFormats(tag))
+        fun load(tag: String, overlay: String? = null, read: (path: String) -> String): Words {
+            fun copy(folder: String): StringsXml {
+                val base = StringsXml.parse("en", read(path("en", folder)))
+                return if (tag == "en") base else StringsXml.parse(tag, read(path(tag, folder))).over(base)
+            }
+            val shared = copy(FOLDER)
+            return Words(if (overlay == null) shared else copy(overlay).over(shared), LocaleFormats(tag))
         }
 
         /**
@@ -59,10 +75,12 @@ class Words(private val xml: StringsXml, private val formats: LocaleFormats) {
          * language change, before the first frame that shows words (eng D23).
          */
         @OptIn(ExperimentalResourceApi::class)
-        suspend fun preload(tag: String): Words {
+        suspend fun preload(tag: String, overlay: String? = null): Words {
             val files = mutableMapOf<String, String>()
-            for (t in setOf("en", tag)) files[path(t)] = Res.readBytes("files/${path(t)}").decodeToString()
-            return load(tag) { files.getValue(it) }
+            for (folder in listOfNotNull(FOLDER, overlay)) {
+                for (t in setOf("en", tag)) files[path(t, folder)] = Res.readBytes("files/${path(t, folder)}").decodeToString()
+            }
+            return load(tag, overlay) { files.getValue(it) }
         }
     }
 }

@@ -12,6 +12,7 @@ import com.brewingbytes.gemmory.photo.FaceFinder
 import com.brewingbytes.gemmory.photo.PhotoDecoder
 import com.brewingbytes.gemmory.play.CanvasStore
 import com.brewingbytes.gemmory.play.Canvases
+import com.brewingbytes.gemmory.play.FlushGrace
 import com.brewingbytes.gemmory.play.PlayHooks
 import com.brewingbytes.gemmory.remote.RemoteShelf
 import com.brewingbytes.gemmory.render.GemRenderer
@@ -97,6 +98,9 @@ interface PlatformServices {
 
     /** What a completion asks of the first-run funnel, the inventory and the streak log (T56). */
     val completion: CompletionHooks
+
+    /** Background time for the canvas's `ON_STOP` save flush: none on Android, `beginBackgroundTask` on iOS (OV-5). */
+    val flushGrace: FlushGrace get() = FlushGrace.None
 
     /** A new Share progress session for one screen's ViewModel. */
     fun progressSharing(): ProgressShareSession

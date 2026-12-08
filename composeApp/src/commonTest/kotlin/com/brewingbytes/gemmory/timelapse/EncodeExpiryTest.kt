@@ -5,6 +5,7 @@ import com.brewingbytes.gemmory.converter.PaletteColor
 import com.brewingbytes.gemmory.converter.Pattern
 import com.brewingbytes.gemmory.storage.CanvasKind
 import com.brewingbytes.gemmory.storage.CanvasRef
+import com.brewingbytes.gemmory.sync.SyncLock
 import com.brewingbytes.gemmory.telemetry.NonFatalReporter
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -178,7 +179,7 @@ class EncodeExpiryTest {
 
 /** [EncodeFiles] in memory: a set of file paths. */
 private class MemoryFiles : EncodeFiles {
-    private val lock = EncodeLock()
+    private val lock = SyncLock()
     private val paths = HashSet<String>()
 
     override val root = "/cache"
