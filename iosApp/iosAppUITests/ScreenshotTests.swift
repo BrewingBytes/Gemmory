@@ -11,7 +11,7 @@ final class ScreenshotTests: XCTestCase {
 
     func testScreens() {
         let app = XCUIApplication()
-        app.launchArguments = ["-reset", "-AppleLanguages", "(en)"]
+        app.launchArguments = ["-reset", "-skip-consent", "-AppleLanguages", "(en)"]
         app.launch()
 
         let starter = app.descendants(matching: .any)["tile-bundled-starter"]
@@ -53,7 +53,7 @@ final class ScreenshotTests: XCTestCase {
     /// never arrives; a second pick goes through the real decoder, crop, Vision and converter to Preview.
     func testPhotoFlow() {
         let app = XCUIApplication()
-        app.launchArguments = ["-reset", "-photo-fixture", "-AppleLanguages", "(en)"]
+        app.launchArguments = ["-reset", "-skip-consent", "-photo-fixture", "-AppleLanguages", "(en)"]
         app.launch()
 
         let newPhoto = app.buttons["New from photo"].firstMatch
@@ -91,7 +91,7 @@ final class ScreenshotTests: XCTestCase {
     /// runs, then the system share sheet opens with the video, and closing it is back on the canvas with no message.
     func testShareFlow() {
         let app = XCUIApplication()
-        app.launchArguments = ["-reset", "-AppleLanguages", "(en)"]
+        app.launchArguments = ["-reset", "-skip-consent", "-AppleLanguages", "(en)"]
         app.launch()
 
         let starter = app.descendants(matching: .any)["tile-bundled-starter"]

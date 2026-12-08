@@ -219,10 +219,11 @@ private const val DELETE_ALL_TAG = "settings-delete-all"
 const val RATE_TAG = "settings-rate"
 const val HOW_TO_PLAY_ROW_TAG = "settings-how-to-play"
 const val SHARE_APP_TAG = "settings-share-app"
+const val PRIVACY_CHOICES_TAG = "settings-privacy-choices"
 
-/** A plain bone row that does one thing (Rate, Share): built like Privacy policy. */
+/** A plain bone row that does one thing (Rate, Share, iOS's Privacy choices): built like Privacy policy. */
 @Composable
-private fun LinkRow(label: String, tag: String, onClick: () -> Unit) {
+internal fun LinkRow(label: String, tag: String, onClick: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()

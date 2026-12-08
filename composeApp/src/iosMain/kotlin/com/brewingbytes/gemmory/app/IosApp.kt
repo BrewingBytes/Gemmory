@@ -43,6 +43,8 @@ import com.brewingbytes.gemmory.photo.SizeScreen
 import com.brewingbytes.gemmory.play.PlayScreen
 import com.brewingbytes.gemmory.settings.HowToPlayScreen
 import com.brewingbytes.gemmory.settings.SettingsScreen
+import com.brewingbytes.gemmory.settings.LinkRow
+import com.brewingbytes.gemmory.settings.PRIVACY_CHOICES_TAG
 import com.brewingbytes.gemmory.settings.SettingsSlots
 import com.brewingbytes.gemmory.ui.GemmoryTheme
 import com.brewingbytes.gemmory.ui.rememberReducedMotion
@@ -184,7 +186,16 @@ private fun Routes(stack: BackStack, services: IosServices, picker: PhotoPicking
             Route.Settings -> SettingsScreen(
                 onBack = { stack.pop() },
                 version = version,
-                slots = SettingsSlots(howToPlay = { stack.push(Route.HowToPlay) }),
+                slots = SettingsSlots(
+                    // Privacy choices (design D3), only when UMP says privacy options are required, as on Android.
+                    account = {
+                        val privacyChoices by services.consent.privacyOptionsRequired.collectAsStateWithLifecycle()
+                        if (privacyChoices) {
+                            LinkRow(services.words().text("settings_privacy_choices"), PRIVACY_CHOICES_TAG, services.consent::showPrivacyOptions)
+                        }
+                    },
+                    howToPlay = { stack.push(Route.HowToPlay) },
+                ),
             )
             Route.HowToPlay -> HowToPlayScreen(onBack = { stack.pop() })
             Route.Crop -> CropScreen(

@@ -5,6 +5,9 @@ plugins {
     alias(libs.plugins.android.kotlin.multiplatform.library)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.compose.multiplatform)
+    // CrashKiOS (T65, eng D15): Crashlytics is linked by the app (SPM), so the Kotlin test executables, which link
+    // without it, get its symbols marked as resolved at run time.
+    alias(libs.plugins.crashkios.crashlyticslink)
 }
 
 /**
@@ -55,6 +58,10 @@ kotlin {
             api(libs.cmp.lifecycle.viewmodel.savedstate)
             // Shared screens collect state and run work while resumed (the gallery's midnight reload, T36).
             implementation(libs.cmp.lifecycle.runtime.compose)
+        }
+        iosMain.dependencies {
+            // Kotlin crashes and non-fatals with their Kotlin stacks in Crashlytics (T65, eng D15).
+            implementation(libs.crashkios.crashlytics)
         }
         commonTest {
             // The golden bar's arithmetic and checks (T62), shared with androidApp's instrumented golden tests.

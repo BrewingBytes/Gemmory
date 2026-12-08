@@ -67,7 +67,7 @@ internal object NoProgress : PlayerProgress {
     override fun quickOpenable(started: List<ReminderCanvas>): List<String> = emptyList()
 }
 
-/** No share landing (Stage 5), first-run funnel (T56, with consent in a later Stage 2 PR) or streak day (Stage 4). */
+/** No share landing (Stage 5), first-run funnel (T46/T56, the next Stage 2 PR: consent is in) or streak day (Stage 4). */
 internal object NoPlayHooks : PlayHooks {
     override fun takeSharedToast(ref: CanvasRef): String? = null
 
@@ -78,7 +78,7 @@ internal object NoPlayHooks : PlayHooks {
     override fun finished(canvasKey: String) = Unit
 }
 
-/** No T56 funnel (it needs consent, a later Stage 2 PR), no completion reward (Stage 3) and no streak log (Stage 4). */
+/** No T56 question (the next Stage 2 PR, with the first-run marker), no completion reward (Stage 3) and no streak log (Stage 4). */
 internal object NoCompletionHooks : CompletionHooks {
     override fun whereFoundDue(): Boolean = false
 

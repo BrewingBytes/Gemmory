@@ -48,6 +48,27 @@
 	<array>
 		<string>$(PRODUCT_BUNDLE_IDENTIFIER).encode.*</string>
 	</array>
+	<!-- Firebase (T65, eng D15), as Android's manifest: Crashlytics is turned on in code where the build sends
+	     (Telemetry.swift); Analytics starts with collection off and every consent type denied until the saved UMP
+	     consent is applied (R3-7), and never reads the IDFV (no AdSupport either, so no IDFA). -->
+	<key>FirebaseCrashlyticsCollectionEnabled</key>
+	<false/>
+	<key>FIREBASE_ANALYTICS_COLLECTION_ENABLED</key>
+	<false/>
+	<key>GOOGLE_ANALYTICS_DEFAULT_CONSENT_ANALYTICS_STORAGE</key>
+	<false/>
+	<key>GOOGLE_ANALYTICS_DEFAULT_CONSENT_AD_STORAGE</key>
+	<false/>
+	<key>GOOGLE_ANALYTICS_DEFAULT_CONSENT_AD_USER_DATA</key>
+	<false/>
+	<key>GOOGLE_ANALYTICS_DEFAULT_CONSENT_AD_PERSONALIZATION_SIGNALS</key>
+	<false/>
+	<key>GOOGLE_ANALYTICS_IDFV_COLLECTION_ENABLED</key>
+	<false/>
+	<!-- The iOS AdMob app (2026-12-08). UMP reads it for the consent messages published for this app; the ads come in
+	     Stage 3. Not a secret: it ships in every build, as Android's does. -->
+	<key>GADApplicationIdentifier</key>
+	<string>ca-app-pub-5739296020070844~7939238066</string>
 	<key>UILaunchScreen</key>
 	<dict/>
 	<key>UIApplicationSceneManifest</key>

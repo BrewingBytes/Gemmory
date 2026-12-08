@@ -8,6 +8,12 @@
 
 /* Begin PBXBuildFile section */
 		5CA73B30B63290DF69ED7959 /* GemmoryApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB7539BE37B27996F5C4FDFE /* GemmoryApp.swift */; };
+		7E1A0C0000000000000000A1 /* Telemetry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E1A0C0000000000000000A2 /* Telemetry.swift */; };
+		7E1A0C0000000000000000A3 /* GoogleService-Info.plist in Resources */ = {isa = PBXBuildFile; fileRef = 7E1A0C0000000000000000A4 /* GoogleService-Info.plist */; };
+		7E1A0C00000000000000C100 /* FirebaseAnalytics in Frameworks */ = {isa = PBXBuildFile; productRef = 7E1A0C00000000000000D100 /* FirebaseAnalytics */; };
+		7E1A0C00000000000000C200 /* FirebaseCore in Frameworks */ = {isa = PBXBuildFile; productRef = 7E1A0C00000000000000D200 /* FirebaseCore */; };
+		7E1A0C00000000000000C300 /* FirebaseCrashlytics in Frameworks */ = {isa = PBXBuildFile; productRef = 7E1A0C00000000000000D300 /* FirebaseCrashlytics */; };
+		7E1A0C00000000000000C400 /* GoogleUserMessagingPlatform in Frameworks */ = {isa = PBXBuildFile; productRef = 7E1A0C00000000000000D400 /* GoogleUserMessagingPlatform */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -25,6 +31,8 @@
 		4AE80A3C4C72E619445B7552 /* iosAppUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = iosAppUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		BB7539BE37B27996F5C4FDFE /* GemmoryApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GemmoryApp.swift; sourceTree = "<group>"; };
 		FA685967BAA69CB4A9C14425 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		7E1A0C0000000000000000A2 /* Telemetry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Telemetry.swift; sourceTree = "<group>"; };
+		7E1A0C0000000000000000A4 /* GoogleService-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "GoogleService-Info.plist"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -32,6 +40,10 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				7E1A0C00000000000000C100 /* FirebaseAnalytics in Frameworks */,
+				7E1A0C00000000000000C200 /* FirebaseCore in Frameworks */,
+				7E1A0C00000000000000C300 /* FirebaseCrashlytics in Frameworks */,
+				7E1A0C00000000000000C400 /* GoogleUserMessagingPlatform in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -75,7 +87,9 @@
 			isa = PBXGroup;
 			children = (
 				BB7539BE37B27996F5C4FDFE /* GemmoryApp.swift */,
+				7E1A0C0000000000000000A2 /* Telemetry.swift */,
 				FA685967BAA69CB4A9C14425 /* Info.plist */,
+				7E1A0C0000000000000000A4 /* GoogleService-Info.plist */,
 			);
 			path = iosApp;
 			sourceTree = "<group>";
@@ -97,6 +111,12 @@
 			dependencies = (
 			);
 			name = iosApp;
+			packageProductDependencies = (
+				7E1A0C00000000000000D100 /* FirebaseAnalytics */,
+				7E1A0C00000000000000D200 /* FirebaseCore */,
+				7E1A0C00000000000000D300 /* FirebaseCrashlytics */,
+				7E1A0C00000000000000D400 /* GoogleUserMessagingPlatform */,
+			);
 			productName = iosApp;
 			productReference = 0B8FE8C58B23D2288819C897 /* Gemmory.app */;
 			productType = "com.apple.product-type.application";
@@ -157,6 +177,10 @@
 				tr,
 			);
 			mainGroup = 2B731CEFC6751AAE0EC69B98;
+			packageReferences = (
+				7E1A0C0000000000000000B1 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */,
+				7E1A0C0000000000000000B2 /* XCRemoteSwiftPackageReference "swift-package-manager-google-user-messaging-platform" */,
+			);
 			productRefGroup = 86024CAD1E83101D97359D73 /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
@@ -172,6 +196,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				7E1A0C0000000000000000A3 /* GoogleService-Info.plist in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -212,6 +237,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				5CA73B30B63290DF69ED7959 /* GemmoryApp.swift in Sources */,
+				7E1A0C0000000000000000A1 /* Telemetry.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -367,6 +393,48 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		7E1A0C0000000000000000B1 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/firebase/firebase-ios-sdk";
+			requirement = {
+				kind = exactVersion;
+				version = 13.2.0;
+			};
+		};
+		7E1A0C0000000000000000B2 /* XCRemoteSwiftPackageReference "swift-package-manager-google-user-messaging-platform" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/googleads/swift-package-manager-google-user-messaging-platform";
+			requirement = {
+				kind = exactVersion;
+				version = 3.1.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		7E1A0C00000000000000D100 /* FirebaseAnalytics */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 7E1A0C0000000000000000B1 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseAnalytics;
+		};
+		7E1A0C00000000000000D200 /* FirebaseCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 7E1A0C0000000000000000B1 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseCore;
+		};
+		7E1A0C00000000000000D300 /* FirebaseCrashlytics */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 7E1A0C0000000000000000B1 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseCrashlytics;
+		};
+		7E1A0C00000000000000D400 /* GoogleUserMessagingPlatform */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 7E1A0C0000000000000000B2 /* XCRemoteSwiftPackageReference "swift-package-manager-google-user-messaging-platform" */;
+			productName = GoogleUserMessagingPlatform;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = 46F86FAA6BBF9AC94A7E4595 /* Project object */;
 }

@@ -11,7 +11,7 @@ final class AccessibilityAuditTests: XCTestCase {
 
     func testCoreScreens() throws {
         let app = XCUIApplication()
-        app.launchArguments = ["-reset", "-AppleLanguages", "(en)"]
+        app.launchArguments = ["-reset", "-skip-consent", "-AppleLanguages", "(en)"]
         app.launch()
 
         let starter = app.descendants(matching: .any)["tile-bundled-starter"]
