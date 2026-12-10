@@ -112,7 +112,8 @@ jobs:
     # Label changes only re-post the gate; they never rebuild.
     if: ${{ !startsWith(github.ref, 'refs/tags/') && github.event.action != 'labeled' && github.event.action != 'unlabeled' }}
     runs-on: macos-26
-    timeout-minutes: 45
+    # The build (30) + simulator (10) + iPad tests (20) fit, with setup (#251).
+    timeout-minutes: 60
     # PRs run the iPhone only; the merge queue and main add the iPad. The org runs only a few macOS jobs at once, and
     # three per PR left them queued for half an hour; the queue still checks the iPad before anything reaches main.
     strategy:
@@ -162,10 +163,11 @@ jobs:
       # Release, as the scheme's test action says: Debug Kotlin/Native runs the app so slowly on the runner's simulator
       # that a launch took 4 min (#168). The Release link is the long part of this job: about 10 min alone on the
       # 3-core runner, and 17-25 with a simulator booting beside it (measured on #199), so the simulator boots after.
+      # 16 min on main by 2026-12-08, and past 20 once CrashKiOS joined the framework (#251), hence 30.
       # Signed ad hoc ("-", no team): an unsigned simulator app has no Keychain (SecItem gives -34018), and the photo
       # canvases' key lives there (eng D11, PhotoCipherTests).
       - name: Build GemmoryKit, the app and the UI tests
-        timeout-minutes: 20
+        timeout-minutes: 30
         run: |
           xcodebuild build-for-testing -project "$PROJECT" -scheme "$SCHEME" \
             -destination 'generic/platform=iOS Simulator' -derivedDataPath build/ios-dd \
