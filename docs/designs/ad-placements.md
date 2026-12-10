@@ -34,7 +34,7 @@ Created in AdMob on 2026-12-10 and committed in `gradle.properties`. `:shared:va
 |---|---|---|---|
 | `halfway` | Interstitial, Google-optimized high floor | `ca-app-pub-5739296020070844/7977237830` | Interstitial group, Unity bidding (`Interstitial_Android`) |
 | `canvas_open` | Interstitial | `ca-app-pub-5739296020070844/5351074494` | Interstitial group, Unity bidding (`Interstitial_Android`) |
-| `gallery_banner` | Banner | `ca-app-pub-5739296020070844/9593892630` | AdMob only. A Banner group with Unity bidding waits for a `Banner_Android` placement in the Unity dashboard (founder signs in) |
+| `gallery_banner` | Banner | `ca-app-pub-5739296020070844/9593892630` | Banner group (7338456259), Unity bidding (`Banner_Android`, made 2026-12-10) |
 
 Debug and perf builds use Google's test interstitial and adaptive banner units.
 
