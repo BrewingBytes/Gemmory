@@ -719,15 +719,16 @@
     <string name="gift_watch">Çevirmek için video izle</string>
     <string name="gift_not_now">Şimdi değil</string>
     <string name="gift_row_body">Bugünün çarkını çevirmek için kısa bir video izle.</string>
-    <plurals name="intro_title">
-        <item quantity="one">%1$d doldurma için kısa bir video</item>
-        <item quantity="other">%1$d doldurma için kısa bir video</item>
-    </plurals>
     <plurals name="intro_body">
         <item quantity="one">%1$d saniye içinde başlıyor. İstemezsen geç.</item>
         <item quantity="other">%1$d saniye içinde başlıyor. İstemezsen geç.</item>
     </plurals>
     <string name="intro_body_untimed">Şimdi izle\'ye dokunduğunda başlar. İstemezsen geç.</string>
+    <string name="bonus_watch_gift">Video izle: sürpriz hediye</string>
+    <string name="intro_title_gift">Sürpriz hediye için kısa bir video</string>
+    <string name="halfway_title">Kısa bir mola</string>
+    <string name="halfway_body">Harika gidiyorsun. Şimdi bir reklam var, sonra taşlarına dönüyorsun.</string>
+    <string name="halfway_continue">Devam</string>
     <string name="intro_skip">Geç</string>
     <string name="intro_watch">Şimdi izle</string>
     <!-- 1.0.9 "Don't want ads?" sheet (ads-reminder.md, design DR5-DR7). -->

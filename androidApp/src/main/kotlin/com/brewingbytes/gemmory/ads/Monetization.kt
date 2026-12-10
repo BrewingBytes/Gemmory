@@ -7,6 +7,7 @@ import com.brewingbytes.gemmory.bundled.BundledPicture
 import com.brewingbytes.gemmory.policy.AdBlock
 import com.brewingbytes.gemmory.policy.AdPolicy
 import com.brewingbytes.gemmory.policy.AdPolicyCodec
+import com.brewingbytes.gemmory.policy.AdPlacement
 import com.brewingbytes.gemmory.policy.AdRules
 import com.brewingbytes.gemmory.policy.Allowance
 import com.brewingbytes.gemmory.policy.ConsumeResult
@@ -29,6 +30,7 @@ import com.brewingbytes.gemmory.storage.AndroidFileStore
 import com.brewingbytes.gemmory.storage.FileStateStore
 import com.brewingbytes.gemmory.storage.StorageLayout
 import com.brewingbytes.gemmory.telemetry.NonFatalReporter
+import kotlin.random.Random
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -96,11 +98,15 @@ class Monetization(
      * check, so a rollback applies from the next check after the catalog arrives.
      */
     private val rules: () -> AdRules = { AdRules.NEW },
+    /** Picks a wheel's prize (0 until 100): random, fixed in tests. */
+    private val roll: () -> Int = { Random.nextInt(100) },
+    /** The 1.1.2 placements the signed catalog's `adsOff` turned off (ad-placements.md). */
+    private val placementsOff: () -> Set<AdPlacement> = { emptySet() },
 ) : PlayerAccess {
     override val unlocked: StateFlow<Set<String>> get() = unlocks.unlocked
     /** The inventory (#38), backed up unlike the ledger; the ledger keeps its photo canvases in it. */
     private val items by lazy {
-        Inventory(FileStateStore(AndroidFileStore(filesDir), StorageLayout.INVENTORY, InventoryCodec::encode, InventoryCodec::decode, reporter::report))
+        Inventory(FileStateStore(AndroidFileStore(filesDir), StorageLayout.INVENTORY, InventoryCodec::encode, InventoryCodec::decode, reporter::report), roll)
     }
     private val ledger by lazy {
         DailyLedger(
@@ -193,11 +199,11 @@ class Monetization(
     /** Today, local epoch days (Today's gift is once a day). */
     fun today(): Long = today.invoke()
 
-    /** The completion bonus (DR-D17): 1 fill, once for [earnId] (SpotRules.bonusId). */
-    suspend fun earnBonusOnce(earnId: String): Boolean = onPolicy { items.earnOnce(Item.FILLS, Inventory.FILLS_PER_BONUS, earnId) }
+    /** The completion bonus: a surprise gift (1.1.2, [BonusPrize]; 1 fill before), once for [earnId] (SpotRules.bonusId). */
+    suspend fun earnBonusOnce(earnId: String): Spin? = onPolicy { items.openBonus(earnId) }
 
     /** The rewarded interstitial's reward (DR-D17): 1 fill. */
-    suspend fun earnBonusFills() = onPolicy { items.earn(Item.FILLS, Inventory.FILLS_PER_BONUS) }
+    suspend fun earnBonusGift(): Spin = onPolicy { items.bonusGift() }
 
     /** Today's gift after its video (DR-D11): null when [earnId] already paid, or for VIP. */
     suspend fun openGift(earnId: String): Spin? = onPolicy { if (entitlements.value.vip) null else items.openGift(earnId) }
@@ -290,6 +296,14 @@ class Monetization(
 
     /** The interstitial rules in force now (ad-moments), read on the policy thread. */
     suspend fun adRules(): AdRules = onPolicy { rules() }
+
+    /**
+     * A 1.1.2 placement may run (ad-placements.md): ads on, not VIP or Remove ads, the new rules, and not in the
+     * catalog's `adsOff`. The moment's own rules are [interstitialBlock]'s.
+     */
+    suspend fun placementOn(placement: AdPlacement): Boolean = onPolicy {
+        adsOn && !entitlements.value.adsRemoved && rules() == AdRules.NEW && placement !in placementsOff()
+    }
 
     /** Main thread (process lifecycle). */
     fun onForeground() {

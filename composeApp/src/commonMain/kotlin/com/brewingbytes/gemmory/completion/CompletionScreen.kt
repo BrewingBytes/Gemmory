@@ -257,7 +257,7 @@ fun CompletionScreen(
                                 if (bonusOffer == true) {
                                     val sharing = encode is EncodeState.Running || encode is EncodeState.Video || encode is EncodeState.Picture
                                     TapSpot(
-                                        words.plural("inventory_watch", Inventory.FILLS_PER_BONUS, Inventory.FILLS_PER_BONUS),
+                                        words.text("bonus_watch_gift"),
                                         TapLook.TEXT,
                                         play = { spots.playBonus(ref) },
                                         enabled = !sharing,

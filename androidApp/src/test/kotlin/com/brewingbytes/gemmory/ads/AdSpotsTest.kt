@@ -2,7 +2,9 @@ package com.brewingbytes.gemmory.ads
 
 import android.app.Activity
 import com.brewingbytes.gemmory.policy.AdMoment
+import com.brewingbytes.gemmory.policy.AdPlacement
 import com.brewingbytes.gemmory.policy.AdRules
+import com.brewingbytes.gemmory.policy.BonusPrize
 import com.brewingbytes.gemmory.policy.CanvasLeave
 import com.brewingbytes.gemmory.policy.DayClock
 import com.brewingbytes.gemmory.policy.Entitlements
@@ -54,6 +56,7 @@ class AdSpotsTest {
         }
     }
     private val ref = CanvasRef(CanvasKind.BUNDLED, "starter")
+    private val other = CanvasRef(CanvasKind.BUNDLED, "other")
 
     /** What a shown video does: watched to its reward, closed early, or failed to show. */
     private enum class Watch { EARNED, CLOSED_EARLY, FAILED }
@@ -150,20 +153,25 @@ class AdSpotsTest {
         entitlements = entitlements,
         // The rules before ad-moments unless a test switches to the new ones (the "ad-moments" tests below).
         rules = { rules },
+        // Every wheel lands on its first slice: the bonus's 2 fills, the gift's 2 fills (1.1.2).
+        roll = { 0 },
+        placementsOff = { placementsOff },
     )
+
+    /** The catalog's `adsOff` (1.1.2): every placement on unless a test turns one off. */
+    private var placementsOff = emptySet<AdPlacement>()
 
     private fun TestScope.spots(m: Monetization, gateway: AdGateway) =
         AndroidAdSpots(m, gateway, { FAKE_ACTIVITY }, analytics, backgroundScope)
 
     @Test
-    fun theBonusFromTheSecondFinishOncePerCanvas() = runTest(UnconfinedTestDispatcher()) {
+    fun theBonusFromTheFirstFinishOncePerCanvas() = runTest(UnconfinedTestDispatcher()) {
         val m = monetization()
         val gateway = FakeGateway()
         val spots = spots(m, gateway)
+        assertFalse(spots.bonusAllowed(ref), "no finish counted yet")
         m.onPictureFinished()
-        assertFalse(spots.bonusAllowed(ref), "the first finish stays clean (DR-D3)")
-        m.onPictureFinished()
-        assertTrue(spots.bonusAllowed(ref))
+        assertTrue(spots.bonusAllowed(ref), "from the first finish (2026-12-10, was the 2nd: DR-D3)")
         spots.want(Spot.BONUS)
         assertEquals(setOf(AdSlot.BONUS), gateway.wanted)
 
@@ -174,12 +182,12 @@ class AdSpotsTest {
 
         gateway.ready.value = setOf(AdSlot.BONUS)
         gateway.watch = Watch.EARNED
-        assertEquals(SpotOutcome.Granted(SpotRules.BONUS_FILLS), spots.playBonus(ref))
-        assertEquals(1, m.inventory.value.fills, "1 fill (DR-D17)")
+        assertEquals(SpotOutcome.Granted(Spin(BonusPrize.FILLS_SMALL, Item.FILLS, 2)), spots.playBonus(ref))
+        assertEquals(2, m.inventory.value.fills, "the surprise gift's first slice: 2 fills (1.1.2)")
         assertFalse(spots.bonusAllowed(ref), "once per canvas, ever")
         gateway.ready.value = setOf(AdSlot.BONUS)
         assertEquals(SpotOutcome.Gone, spots.playBonus(ref), "a second watch pays nothing more")
-        assertEquals(1, m.inventory.value.fills)
+        assertEquals(2, m.inventory.value.fills)
         assertTrue(spots.takeBonusWatched(ref), "its exit blocks both interstitial formats")
         assertTrue(
             events.containsAll(
@@ -268,7 +276,7 @@ class AdSpotsTest {
         assertTrue(gateway.shown.isEmpty(), "the shell shows the intro, nothing plays yet")
         ads.introShown()
         assertEquals(IntroOutcome.WATCHED, ads.playIntro(FAKE_ACTIVITY))
-        assertEquals(1, m.inventory.value.fills)
+        assertEquals(2, m.inventory.value.fills, "the surprise gift's first slice (1.1.2)")
 
         now += 9 * 60_000
         gateway.ready.value = setOf(AdSlot.REWARDED_INTERSTITIAL)
@@ -315,7 +323,7 @@ class AdSpotsTest {
         // Once a day: an intro watched later today pays and leads with its reward, but no sheet.
         gateway.ready.value = setOf(AdSlot.REWARDED_INTERSTITIAL)
         assertEquals(IntroOutcome.WATCHED, ads.playIntro(FAKE_ACTIVITY))
-        assertEquals(ReminderTurn(sheet = false, reward = SpotRules.BONUS_FILLS), ads.takeReminder(pricesReady = true, free = true))
+        assertEquals(ReminderTurn(sheet = false, reward = Spin(BonusPrize.FILLS_SMALL, Item.FILLS, 2)), ads.takeReminder(pricesReady = true, free = true))
 
         // Tomorrow: again, unless the close is stale (the app was away) or the player isn't Free.
         now += 24 * 60 * 60_000L
@@ -513,6 +521,104 @@ class AdSpotsTest {
         assertEquals(1, gateway.shown.size)
         gateway.ready.value = setOf(AdSlot.REWARDED_INTERSTITIAL)
         assertEquals(ReturnAd.INTRO, ads.onLeftCanvas(FAKE_ACTIVITY, ref, leave(50)), "half done: the opt-in intro")
+    }
+
+    /**
+     * 2026-12-10: after a fresh finish the plain interstitial goes first, the intro only when none is loaded; leaving a
+     * canvas still offers only the intro; the classic rules keep the intro first.
+     */
+    @Test
+    fun adMomentsThePlainInterstitialFirstAfterAFinish() = runTest(UnconfinedTestDispatcher()) {
+        rules = AdRules.NEW
+        val m = monetization()
+        val gateway = FakeGateway()
+        val ads = Interstitials(m, gateway, { EncodeState.Idle }, analytics, log = {}, main = EmptyCoroutineContext, now = { 0L })
+
+        gateway.ready.value = setOf(AdSlot.REWARDED_INTERSTITIAL)
+        assertEquals(ReturnAd.INTERSTITIAL, ads.onLeftFreshCompletion(FAKE_ACTIVITY, ref), "both loaded: the plain one")
+        assertEquals(listOf("interstitial"), gateway.shown)
+        assertTrue(AdSlot.REWARDED_INTERSTITIAL in gateway.ready.value, "the intro stays loaded for a later leave")
+
+        now += 3 * 60_000
+        gateway.interstitialLoaded = false
+        assertEquals(ReturnAd.INTRO, ads.onLeftFreshCompletion(FAKE_ACTIVITY, ref), "no plain one: the intro")
+
+        now += 3 * 60_000
+        events.clear()
+        gateway.ready.value = emptySet()
+        assertEquals(ReturnAd.NONE, ads.onLeftFreshCompletion(FAKE_ACTIVITY, ref))
+        assertEquals(blocked("not_loaded", moment = "fresh_completion"), events.last())
+
+        gateway.interstitialLoaded = true
+        gateway.ready.value = setOf(AdSlot.REWARDED_INTERSTITIAL)
+        assertEquals(ReturnAd.INTRO, ads.onLeftCanvas(FAKE_ACTIVITY, ref, leave(60)), "Back from a canvas: only the intro (D1)")
+        assertEquals(1, gateway.shown.size)
+
+        rules = AdRules.CLASSIC
+        val classic = monetization()
+        repeat(2) { classic.onPictureFinished() }
+        val old = Interstitials(classic, gateway, { EncodeState.Idle }, analytics, log = {}, main = EmptyCoroutineContext, now = { 0L })
+        now += 24 * 60 * 60_000L
+        assertEquals(ReturnAd.INTRO, old.onLeftFreshCompletion(FAKE_ACTIVITY, ref), "classic: the intro first, as before")
+    }
+
+    /** 1.1.2 (ad-placements.md): the halfway break, once per sheet per process, only when loaded, allowed and switched on. */
+    @Test
+    fun theHalfwayBreakPlaysItsLoadedAd() = runTest(UnconfinedTestDispatcher()) {
+        rules = AdRules.NEW
+        monetization()
+        val first = monetization()
+        val gateway = FakeGateway()
+        val ads = Interstitials(first, gateway, { EncodeState.Idle }, analytics, log = {}, main = EmptyCoroutineContext, now = { 0L })
+        ads.onGallery()
+        assertTrue(AdSlot.HALFWAY in gateway.wanted && AdSlot.CANVAS_OPEN in gateway.wanted, "loaded on the gallery")
+        ads.onCanvasOpened()
+        assertFalse(AdSlot.HALFWAY in gateway.wanted, "nothing loads during play")
+
+        assertFalse(ads.halfwayDue(ref))
+        assertEquals(blocked("not_loaded", moment = "halfway"), events.last())
+        gateway.ready.value = setOf(AdSlot.HALFWAY)
+        assertTrue(ads.halfwayDue(ref))
+        assertTrue(ads.playHalfway(FAKE_ACTIVITY, ref))
+        assertEquals(listOf("HALFWAY"), gateway.shown)
+        assertTrue(AnalyticsEvent.interstitialShown(AdMoment.HALFWAY, AdRules.NEW) in events)
+
+        gateway.ready.value = setOf(AdSlot.HALFWAY)
+        assertFalse(ads.halfwayDue(ref), "one break per sheet in a process")
+        assertFalse(ads.halfwayDue(other), "the 3-minute gap")
+        assertEquals(blocked("too_soon", moment = "halfway"), events.last())
+        now += 3 * 60_000
+        assertTrue(ads.halfwayDue(other))
+        placementsOff = setOf(AdPlacement.HALFWAY)
+        assertFalse(ads.halfwayDue(other), "the catalog turned it off")
+        assertFalse(ads.playHalfway(FAKE_ACTIVITY, other), "switched off while the card was up")
+        assertEquals(1, gateway.shown.size)
+    }
+
+    /** 1.1.2: the started-canvas ad, the first such open of a session, never in the first session. */
+    @Test
+    fun theCanvasOpenAdOnceASession() = runTest(UnconfinedTestDispatcher()) {
+        rules = AdRules.NEW
+        val firstRun = Interstitials(monetization(), FakeGateway().apply { ready.value = setOf(AdSlot.CANVAS_OPEN) }, { EncodeState.Idle }, analytics, log = {}, main = EmptyCoroutineContext, now = { 0L })
+        assertFalse(firstRun.beforeStartedCanvas(FAKE_ACTIVITY, ref), "not in the first session")
+        assertEquals(blocked("first_session", moment = "canvas_open"), events.last())
+
+        val m = monetization()
+        val gateway = FakeGateway()
+        val ads = Interstitials(m, gateway, { EncodeState.Idle }, analytics, log = {}, main = EmptyCoroutineContext, now = { 0L })
+        gateway.ready.value = setOf(AdSlot.CANVAS_OPEN)
+        assertTrue(ads.beforeStartedCanvas(FAKE_ACTIVITY, ref))
+        assertEquals(listOf("CANVAS_OPEN"), gateway.shown)
+        now += 10 * 60_000
+        gateway.ready.value = setOf(AdSlot.CANVAS_OPEN)
+        assertFalse(ads.beforeStartedCanvas(FAKE_ACTIVITY, other), "once a session")
+        ads.onGallery()
+        assertFalse(AdSlot.CANVAS_OPEN in gateway.wanted, "not loaded again once used")
+
+        entitlements.value = Entitlements(removeAds = true)
+        val paid = Interstitials(m, gateway, { EncodeState.Idle }, analytics, log = {}, main = EmptyCoroutineContext, now = { 0L })
+        assertFalse(paid.beforeStartedCanvas(FAKE_ACTIVITY, ref), "Remove ads")
+        assertEquals(1, gateway.shown.size)
     }
 
     /** Ad-moments C3 (eng E7): a skipped intro is that exit's ad only; a video that plays starts the gap and the quiet. */

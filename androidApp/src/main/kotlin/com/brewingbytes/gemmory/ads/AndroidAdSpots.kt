@@ -62,7 +62,7 @@ class AndroidAdSpots(
 
     override suspend fun playBonus(ref: CanvasRef): SpotOutcome =
         play(Spot.BONUS, onShown = { bonusWatched += ref }) {
-            if (monetization.earnBonusOnce(SpotRules.bonusId(key(ref)))) SpotRules.BONUS_FILLS else null
+            monetization.earnBonusOnce(SpotRules.bonusId(key(ref)))
         }
 
     /** Whether the bonus was watched on [ref]'s completion; read once, when leaving it. */

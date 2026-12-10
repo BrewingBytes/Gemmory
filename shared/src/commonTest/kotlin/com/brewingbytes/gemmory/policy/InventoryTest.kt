@@ -183,10 +183,14 @@ class InventoryTest {
     @Test
     fun theRewardTable() {
         assertEquals(3, Inventory.FILLS_PER_VIDEO)
-        assertEquals(1, Inventory.FILLS_PER_BONUS)
         assertEquals(3, Inventory.FILLS_FOR_FULL_FREEZE)
-        assertEquals(listOf(50, 35, 10, 5), GiftPrize.entries.map { it.percent })
-        assertEquals(listOf(1, 2, 1, 1), GiftPrize.entries.map { it.amount })
+        // 1.1.2 (ad-placements.md): Today's gift is richer, and the bonus and intro pay a surprise gift.
+        assertEquals(listOf(40, 30, 15, 15), GiftPrize.entries.map { it.percent })
+        assertEquals(listOf(2, 3, 1, 1), GiftPrize.entries.map { it.amount })
+        assertEquals(listOf(45, 20, 20, 15), BonusPrize.entries.map { it.percent })
+        assertEquals(listOf(2, 3, 1, 1), BonusPrize.entries.map { it.amount })
+        assertEquals(100, BonusPrize.entries.sumOf { it.percent })
+        assertFalse(BonusPrize.entries.any { it.item == Item.STREAK_FREEZE }, "nor does the bonus pay a freeze")
         assertEquals(100, GiftPrize.entries.sumOf { it.percent })
         assertFalse(GiftPrize.entries.any { it.item == Item.STREAK_FREEZE }, "the 5-day wheel stays the only freeze")
         val counts = (0 until 100).groupingBy(GiftPrize::forRoll).eachCount()
@@ -198,11 +202,25 @@ class InventoryTest {
     fun todaysGiftPaysOncePerDay() {
         val inv = inventory()
         rolls += listOf(60, 0)
-        assertEquals(Spin(GiftPrize.FILLS_LARGE, Item.FILLS, 2), inv.openGift(SpotRules.giftId(20_000)))
+        assertEquals(Spin(GiftPrize.FILLS_LARGE, Item.FILLS, 3), inv.openGift(SpotRules.giftId(20_000)))
         assertNull(inv.openGift(SpotRules.giftId(20_000)), "a retry pays nothing")
         assertTrue(Inventory(store).hasEarned(SpotRules.giftId(20_000)), "on disk with the prize")
+        assertEquals(3, Inventory(store).count(Item.FILLS))
+        assertEquals(Spin(GiftPrize.FILLS_SMALL, Item.FILLS, 2), inv.openGift(SpotRules.giftId(20_001)))
+    }
+
+    /** 1.1.2 (ad-placements.md): the completion bonus pays its surprise gift once per canvas; the intro's every time. */
+    @Test
+    fun theSurpriseGiftPaysTheBonusWheel() {
+        val inv = inventory()
+        rolls += listOf(70, 90, 0)
+        assertEquals(Spin(BonusPrize.UNLOCK_TOKEN, Item.UNLOCK_TOKEN, 1), inv.openBonus(SpotRules.bonusId("starter")))
+        assertNull(inv.openBonus(SpotRules.bonusId("starter")), "once per canvas")
+        assertEquals(Spin(BonusPrize.PHOTO_CANVAS, Item.PHOTO_CANVAS, 1), inv.bonusGift())
+        assertEquals(Spin(BonusPrize.FILLS_SMALL, Item.FILLS, 2), inv.bonusGift())
+        assertEquals(1, Inventory(store).count(Item.UNLOCK_TOKEN))
+        assertEquals(1, Inventory(store).count(Item.PHOTO_CANVAS))
         assertEquals(2, Inventory(store).count(Item.FILLS))
-        assertEquals(Spin(GiftPrize.FILLS_SMALL, Item.FILLS, 1), inv.openGift(SpotRules.giftId(20_001)))
     }
 
     /** DR-D12: "same again" repeats the slice once per spin; a freeze at the cap pays its fills. */

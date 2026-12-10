@@ -5,6 +5,7 @@ import com.brewingbytes.gemmory.converter.CanvasSize
 import com.brewingbytes.gemmory.converter.ColorChoice
 import com.brewingbytes.gemmory.converter.ConverterOptions
 import com.brewingbytes.gemmory.converter.Pattern
+import com.brewingbytes.gemmory.policy.AdPlacement
 import com.brewingbytes.gemmory.remote.CatalogCheck
 import com.brewingbytes.gemmory.remote.GridCheck
 import com.brewingbytes.gemmory.remote.Json
@@ -295,6 +296,16 @@ object RemotePictureTool {
         writeSigned(dir, next, published.issuedAt, signingKey, reservedIds, trustedKeys)
     }
 
+    /**
+     * Turns 1.1.2 ad placements off or back on (ad-placements.md): [off] is written as `"adsOff"`, an empty set removes
+     * it. Phones switch at their next daily catalog fetch. Re-signs with a later `issuedAt`; everything else stays.
+     */
+    fun setAdsOff(dir: File, off: Set<AdPlacement>, nowSeconds: Long, signingKey: File, reservedIds: Set<String>, trustedKeys: List<ByteArray> = RemoteKeys.PRODUCTION) {
+        val published = current(dir, trustedKeys, reservedIds) ?: error("no catalog in $dir")
+        val next = published.copy(issuedAt = maxOf(nowSeconds, published.issuedAt + 1), adsOff = off)
+        writeSigned(dir, next, published.issuedAt, signingKey, reservedIds, trustedKeys)
+    }
+
     /** A translated title's checks (O-E10): one of the app's languages, and the English title's rules. */
     private fun checkTitles(what: String, titles: Map<String, String>) {
         titles.keys.firstOrNull { it !in Titles.LANGUAGES }?.let { error("$what: $it isn't one of the app's languages ${Titles.LANGUAGES}") }
@@ -337,6 +348,7 @@ object RemotePictureTool {
                     if (c.collections.isNotEmpty()) put("collections", Json.Arr(c.collections.map { RemoteCatalogs.collectionEntry(it) }))
                     c.minAndroidVersionCode?.let { put("minAndroidVersionCode", Json.Num(it.toString())) }
                     if (c.classicAds) put("adRules", Json.Str(RemoteCatalogs.ADS_CLASSIC))
+                    if (c.adsOff.isNotEmpty()) put("adsOff", Json.Arr(AdPlacement.entries.filter { it in c.adsOff }.map { Json.Str(it.param) }))
                 },
             ),
         ) + "\n"
@@ -451,6 +463,15 @@ object RemotePictureTool {
             }
             setAdRules(dir, classic, now, key, reserved)
             println((if (classic) "phones go back to the classic ad rules" else "phones use the new ad rules") + "; commit $dir and open a PR (README → Ad rules switch)")
+            return
+        }
+        if (a["mode"] == "adsOff") {
+            val raw = arg("adsOff")
+            val off = if (raw == "none") emptySet() else raw.split(',').map { it.trim() }.map { name ->
+                AdPlacement.of(name) ?: error("-PadsOff takes none or a comma list of ${AdPlacement.entries.joinToString { it.param }}")
+            }.toSet()
+            setAdsOff(dir, off, now, key, reserved)
+            println((if (off.isEmpty()) "every ad placement on" else "off: ${off.joinToString { it.param }}") + "; commit $dir and open a PR (README → Ad placements switch)")
             return
         }
         if (a["contentChecked"] != "yes") {

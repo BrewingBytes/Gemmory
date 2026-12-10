@@ -162,6 +162,7 @@ fun remoteToolArgs(mode: String): List<String> {
         "id=${p("id").orEmpty()}",
         "minAndroidVersionCode=${p("minAndroidVersionCode").orEmpty()}",
         "adRules=${p("adRules").orEmpty()}",
+        "adsOff=${p("adsOff").orEmpty()}",
         "title=${p("title").orEmpty()}",
         "source=${p("source")?.let { root.file(it).asFile.path }.orEmpty()}",
         "spec=${p("spec").orEmpty()}",
@@ -180,6 +181,7 @@ listOf(
     "setRemoteTitles" to "titles",
     "setMinAndroidVersion" to "minAndroid",
     "setAdRules" to "adRules",
+    "setAdsOff" to "adsOff",
 ).forEach { (taskName, mode) ->
     tasks.register<JavaExec>(taskName) {
         group = "build"
@@ -188,6 +190,7 @@ listOf(
             "withdraw" -> "Removes a remote picture from pictures/v1 and re-signs the catalog (#43)."
             "minAndroid" -> "Sets the lowest Android versionCode allowed to play (-PminAndroidVersionCode=<n>, 0 clears) and re-signs the catalog (1.0.10)."
             "adRules" -> "Sets the interstitial rules phones use (-PadRules=classic|new; classic is the rollback) and re-signs the catalog (ad-moments)."
+            "adsOff" -> "Turns 1.1.2 ad placements off (-PadsOff=halfway,canvas_open,banner or none) and re-signs the catalog (ad-placements)."
             else -> "Sets translated titles (-Ptitles=<titles.csv>) of published pictures and collections, and re-signs the catalog (T49)."
         }
         val jvmMain = kotlin.jvm().compilations.getByName("main")
@@ -288,6 +291,8 @@ tasks.register<JavaExec>("validateReleaseAdIds") {
         "gemmory.admob.appId", "gemmory.admob.rewardedUnit", "gemmory.admob.interstitialUnit",
         // The 1.0.7 ad spots' own units (ad-spots CEO D2).
         "gemmory.admob.bonusUnit", "gemmory.admob.giftUnit", "gemmory.admob.againUnit", "gemmory.admob.rewardedInterstitialUnit",
+        // The 1.1.2 placements (ad-placements.md).
+        "gemmory.admob.halfwayUnit", "gemmory.admob.canvasOpenUnit", "gemmory.admob.galleryBannerUnit",
     ).map {
         providers.gradleProperty(it).getOrElse("")
     })

@@ -19,6 +19,10 @@ object ReleaseAdIds {
         "gemmory.admob.giftUnit",
         "gemmory.admob.againUnit",
         "gemmory.admob.rewardedInterstitialUnit",
+        // The 1.1.2 placements (ad-placements.md).
+        "gemmory.admob.halfwayUnit",
+        "gemmory.admob.canvasOpenUnit",
+        "gemmory.admob.galleryBannerUnit",
     )
 
     private val APP = Regex("""ca-app-pub-\d{16}~\d{10}""")
@@ -31,7 +35,7 @@ object ReleaseAdIds {
         problem(INTERSTITIAL_UNIT, interstitialUnit, UNIT, "ca-app-pub-<16 digits>/<10 digits>"),
     )
 
-    /** The spot units' problems, [units] in [SPOT_UNITS] order; empty when all four may ship. */
+    /** The spot units' problems, [units] in [SPOT_UNITS] order; empty when all may ship. */
     fun spotProblems(units: List<String?>): List<String> =
         SPOT_UNITS.mapIndexedNotNull { i, name -> problem(name, units.getOrNull(i), UNIT, "ca-app-pub-<16 digits>/<10 digits>") }
 

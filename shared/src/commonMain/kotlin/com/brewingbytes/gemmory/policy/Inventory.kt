@@ -80,14 +80,32 @@ enum class WheelPrize(override val item: Item, override val amount: Int, overrid
  * the 5-day wheel stays the only way to earn one.
  */
 enum class GiftPrize(override val item: Item, override val amount: Int, override val percent: Int) : WheelSlice {
-    FILLS_SMALL(Item.FILLS, 1, 50),
-    FILLS_LARGE(Item.FILLS, 2, 35),
-    PHOTO_CANVAS(Item.PHOTO_CANVAS, 1, 10),
-    UNLOCK_TOKEN(Item.UNLOCK_TOKEN, 1, 5),
+    // 1.1.2 (ad-placements.md): richer, so the daily video is worth a tap (21% of offers seen were watched); was
+    // 1 fill 50, 2 fills 35, photo canvas 10, unlock 5.
+    FILLS_SMALL(Item.FILLS, 2, 40),
+    FILLS_LARGE(Item.FILLS, 3, 30),
+    PHOTO_CANVAS(Item.PHOTO_CANVAS, 1, 15),
+    UNLOCK_TOKEN(Item.UNLOCK_TOKEN, 1, 15),
     ;
 
     companion object {
         fun forRoll(roll: Int): GiftPrize = entries.forRoll(roll)
+    }
+}
+
+/**
+ * The surprise gift of the completion bonus and the rewarded interstitial's intro (1.1.2, ad-placements.md): a random
+ * prize instead of 1 fill, which players hoard (320 earned, 29 spent in 28 days), with a picture unlock among them.
+ */
+enum class BonusPrize(override val item: Item, override val amount: Int, override val percent: Int) : WheelSlice {
+    FILLS_SMALL(Item.FILLS, 2, 45),
+    FILLS_LARGE(Item.FILLS, 3, 20),
+    UNLOCK_TOKEN(Item.UNLOCK_TOKEN, 1, 20),
+    PHOTO_CANVAS(Item.PHOTO_CANVAS, 1, 15),
+    ;
+
+    companion object {
+        fun forRoll(roll: Int): BonusPrize = entries.forRoll(roll)
     }
 }
 
@@ -245,6 +263,21 @@ class Inventory(
         return spin
     }
 
+    /** The completion bonus's surprise gift (1.1.2), once per [earnId] (its canvas); null when it already paid. */
+    fun openBonus(earnId: String): Spin? {
+        if (earnId in state.rewarded) return null
+        val spin = payout(BonusPrize.forRoll(roll()))
+        commit(state.with(spin.item, state.count(spin.item) + spin.amount).copy(rewarded = state.rewarded + earnId))
+        return spin
+    }
+
+    /** The rewarded interstitial's surprise gift (1.1.2): one roll of [BonusPrize], every time its video is watched. */
+    fun bonusGift(): Spin {
+        val spin = payout(BonusPrize.forRoll(roll()))
+        commit(state.with(spin.item, state.count(spin.item) + spin.amount))
+        return spin
+    }
+
     /**
      * "Same again" after a 5-day spin (ad-spots DR-D12/D17), after its video: [spin]'s prize once more under [earnId],
      * a streak freeze while [MAX_FREEZES] are held paying fills. Null when [earnId] already paid.
@@ -270,9 +303,6 @@ class Inventory(
 
         /** Fills the Inventory sheet's video (or today's fills grace) gives (5 before 1.0.7, ad-spots DR-D17). */
         const val FILLS_PER_VIDEO = 3
-
-        /** Fills the completion bonus and the rewarded interstitial give (ad-spots DR-D17). */
-        const val FILLS_PER_BONUS = 1
 
         /** Fills a streak freeze pays while [MAX_FREEZES] are held (E7; DR-D17). Its own number, not the video's. */
         const val FILLS_FOR_FULL_FREEZE = 3

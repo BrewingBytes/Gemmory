@@ -765,17 +765,17 @@
     <string name="gift_watch">Urmărește un video ca să învârți</string>
     <string name="gift_not_now">Nu acum</string>
     <string name="gift_row_body">Urmărește un video scurt ca să învârți roata de azi.</string>
-    <plurals name="intro_title">
-        <item quantity="one">Un video scurt pentru %1$d umplere</item>
-        <item quantity="few">Un video scurt pentru %1$d umpleri</item>
-        <item quantity="other">Un video scurt pentru %1$d de umpleri</item>
-    </plurals>
     <plurals name="intro_body">
         <item quantity="one">Începe în %1$d secundă. Sari peste dacă preferi.</item>
         <item quantity="few">Începe în %1$d secunde. Sari peste dacă preferi.</item>
         <item quantity="other">Începe în %1$d de secunde. Sari peste dacă preferi.</item>
     </plurals>
     <string name="intro_body_untimed">Începe când atingi Urmărește acum. Sari peste dacă preferi.</string>
+    <string name="bonus_watch_gift">Urmărește un video: cadou surpriză</string>
+    <string name="intro_title_gift">Un video scurt pentru un cadou surpriză</string>
+    <string name="halfway_title">O pauză scurtă</string>
+    <string name="halfway_body">Bravo. Urmează o reclamă, apoi te întorci la pietre.</string>
+    <string name="halfway_continue">Continuă</string>
     <string name="intro_skip">Sari peste</string>
     <string name="intro_watch">Urmărește acum</string>
     <!-- 1.0.9 "Don't want ads?" sheet (ads-reminder.md, design DR5-DR7). -->

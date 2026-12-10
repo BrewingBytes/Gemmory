@@ -809,15 +809,16 @@
     <string name="gift_watch">Watch a video to spin</string>
     <string name="gift_not_now">Not now</string>
     <string name="gift_row_body">Watch a short video to spin today\'s wheel.</string>
-    <plurals name="intro_title">
-        <item quantity="one">A short video for %1$d fill</item>
-        <item quantity="other">A short video for %1$d fills</item>
-    </plurals>
     <plurals name="intro_body">
         <item quantity="one">It starts in %1$d second. Skip if you\'d rather not.</item>
         <item quantity="other">It starts in %1$d seconds. Skip if you\'d rather not.</item>
     </plurals>
     <string name="intro_body_untimed">It starts when you tap Watch now. Skip if you\'d rather not.</string>
+    <string name="bonus_watch_gift">Watch a video: surprise gift</string>
+    <string name="intro_title_gift">A short video for a surprise gift</string>
+    <string name="halfway_title">A short break</string>
+    <string name="halfway_body">Nice work. An ad plays next, then you\'re back to your gems.</string>
+    <string name="halfway_continue">Continue</string>
     <string name="intro_skip">Skip</string>
     <string name="intro_watch">Watch now</string>
     <!-- 1.0.9 "Don't want ads?" sheet (ads-reminder.md, design DR5-DR7). -->

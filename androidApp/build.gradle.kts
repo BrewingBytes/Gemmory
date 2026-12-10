@@ -35,8 +35,8 @@ android {
         applicationId = "com.brewingbytes.gemmory"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        versionCode = 34
-        versionName = "1.1.1"
+        versionCode = 35
+        versionName = "1.1.2"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Frame-timing runs (@PerfTest) only on request: am instrument -e annotation com.brewingbytes.gemmory.PerfTest
@@ -53,6 +53,10 @@ android {
         buildConfigField("String", "ADMOB_GIFT", "\"ca-app-pub-3940256099942544/5224354917\"")
         buildConfigField("String", "ADMOB_AGAIN", "\"ca-app-pub-3940256099942544/5224354917\"")
         buildConfigField("String", "ADMOB_REWARDED_INTERSTITIAL", "\"ca-app-pub-3940256099942544/5354046379\"")
+        // The 1.1.2 placements (ad-placements.md): Google's interstitial and adaptive banner test units.
+        buildConfigField("String", "ADMOB_HALFWAY", "\"ca-app-pub-3940256099942544/1033173712\"")
+        buildConfigField("String", "ADMOB_CANVAS_OPEN", "\"ca-app-pub-3940256099942544/1033173712\"")
+        buildConfigField("String", "ADMOB_GALLERY_BANNER", "\"ca-app-pub-3940256099942544/9214589741\"")
         // UMP debug settings for device checks: `-Pgemmory.umpDebugEea=true` forces the EEA geography,
         // `-Pgemmory.umpDebugUsState=true` a regulated US state (T34: the US-states form, GPP strings for UsPrivacyTest),
         // `-Pgemmory.umpTestDevice=<hashed id from logcat>` marks the device as a test device. Debug builds only.
@@ -135,6 +139,9 @@ android {
                 "ADMOB_GIFT" to "giftUnit",
                 "ADMOB_AGAIN" to "againUnit",
                 "ADMOB_REWARDED_INTERSTITIAL" to "rewardedInterstitialUnit",
+                "ADMOB_HALFWAY" to "halfwayUnit",
+                "ADMOB_CANVAS_OPEN" to "canvasOpenUnit",
+                "ADMOB_GALLERY_BANNER" to "galleryBannerUnit",
             )) {
                 buildConfigField("String", field, "\"${providers.gradleProperty("gemmory.admob.$property").getOrElse("")}\"")
             }
@@ -157,6 +164,10 @@ android {
             buildConfigField("String", "ADMOB_GIFT", "\"ca-app-pub-3940256099942544/5224354917\"")
             buildConfigField("String", "ADMOB_AGAIN", "\"ca-app-pub-3940256099942544/5224354917\"")
             buildConfigField("String", "ADMOB_REWARDED_INTERSTITIAL", "\"ca-app-pub-3940256099942544/5354046379\"")
+            // The 1.1.2 placements (ad-placements.md): Google's interstitial and adaptive banner test units.
+            buildConfigField("String", "ADMOB_HALFWAY", "\"ca-app-pub-3940256099942544/1033173712\"")
+            buildConfigField("String", "ADMOB_CANVAS_OPEN", "\"ca-app-pub-3940256099942544/1033173712\"")
+            buildConfigField("String", "ADMOB_GALLERY_BANNER", "\"ca-app-pub-3940256099942544/9214589741\"")
             val firebaseInPerf = providers.gradleProperty("gemmory.firebaseInPerf").getOrElse("false")
             buildConfigField("boolean", "FIREBASE", firebaseInPerf)
             manifestPlaceholders["firebaseEnabled"] = firebaseInPerf

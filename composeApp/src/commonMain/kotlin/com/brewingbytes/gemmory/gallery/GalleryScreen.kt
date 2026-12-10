@@ -264,6 +264,11 @@ fun GalleryScreen(
      * shared link): Today's gift popup waits (1.0.7, DR-D8).
      */
     giftPopupBlocked: Boolean = true,
+    /**
+     * The shell's banner (1.1.2, ad-placements.md), drawn below the gallery with a gap above it: Android's adaptive
+     * banner for Free players, nothing for VIP or Remove ads. Empty by default (iOS, tests).
+     */
+    banner: @Composable () -> Unit = {},
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
     val adsOn = vm.adsOn
@@ -332,9 +337,12 @@ fun GalleryScreen(
     var overlayHeight by remember { mutableIntStateOf(0) }
     val gridBottom = with(LocalDensity.current) { overlayHeight.toDp() } + 32.dp
 
+    // The banner (1.1.2) sits below everything else, never over a tile or the floating button.
+    Column(Modifier.fillMaxSize().feltGround(LocalFelt.current.ground).windowInsetsPadding(WindowInsets.safeDrawing)) {
     Box(
         Modifier
-            .fillMaxSize()
+            .weight(1f)
+            .fillMaxWidth()
             .pointerInput(Unit) {
                 awaitPointerEventScope {
                     while (true) {
@@ -342,9 +350,7 @@ fun GalleryScreen(
                         lastTouch = monotonicMillis()
                     }
                 }
-            }
-            .feltGround(LocalFelt.current.ground)
-            .windowInsetsPadding(WindowInsets.safeDrawing),
+            },
     ) {
         Column(Modifier.fillMaxSize()) {
             AppTopBar(LocalWords.current.text("app_name"), onBack = null) {
@@ -519,6 +525,8 @@ fun GalleryScreen(
                     .padding(start = 16.dp, end = 16.dp, bottom = with(LocalDensity.current) { overlayHeight.toDp() } + 32.dp),
             )
         }
+    }
+    banner()
     }
 
     LocalShellUi.current.ProgressShareHost(vm.sharing, returnFocusTo = vm.sharing.sharingRef?.let(::tileTag))

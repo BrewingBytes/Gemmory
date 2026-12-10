@@ -5,6 +5,7 @@ import android.os.SystemClock
 import android.util.Log
 import com.brewingbytes.gemmory.policy.AdBlock
 import com.brewingbytes.gemmory.policy.AdMoment
+import com.brewingbytes.gemmory.policy.AdPlacement
 import com.brewingbytes.gemmory.policy.AdRules
 import com.brewingbytes.gemmory.policy.CanvasLeave
 import com.brewingbytes.gemmory.policy.EarnSource
@@ -111,6 +112,9 @@ class Interstitials(
         gateway.start()
         gateway.preloadInterstitial()
         gateway.want(AdSlot.REWARDED_INTERSTITIAL)
+        // The 1.1.2 placements (ad-placements.md) load here too, each unless the catalog turned it off.
+        if (monetization.placementOn(AdPlacement.HALFWAY)) gateway.want(AdSlot.HALFWAY)
+        if (monetization.placementOn(AdPlacement.CANVAS_OPEN) && !canvasOpenUsed) gateway.want(AdSlot.CANVAS_OPEN)
         preparePrices()
     }
 
@@ -120,7 +124,88 @@ class Interstitials(
      */
     fun onCanvasOpened() {
         gateway.unwant(AdSlot.REWARDED_INTERSTITIAL)
+        gateway.unwant(AdSlot.HALFWAY)
+        gateway.unwant(AdSlot.CANVAS_OPEN)
         gateway.dropPendingInterstitial()
+    }
+
+    /** Canvases whose halfway break already played in this process: one per sheet per visit, two at most (founder). */
+    private val halfwayPlayed = mutableSetOf<CanvasRef>()
+
+    /** The started-canvas ad played in this process: once a session (ad-placements.md). */
+    private var canvasOpenUsed = false
+
+    /**
+     * The gem that took [ref] across 50% (or 75%, when 50% showed nothing) during play (1.1.2, ad-placements.md):
+     * true when the "Halfway there" card should open, that is the placement is on, the rules allow the moment, and its
+     * ad is already loaded (nothing loads during play). Logs `interstitial_blocked` with `moment=halfway` otherwise.
+     */
+    suspend fun halfwayDue(ref: CanvasRef): Boolean {
+        if (!monetization.placementOn(AdPlacement.HALFWAY) || ref in halfwayPlayed) return false
+        val rules = monetization.adRules()
+        val block = monetization.interstitialBlock(context(AdMoment.HALFWAY, sharing(ref)))
+        if (block != null) {
+            if (block != AdBlock.WRONG_MOMENT) blocked(AdMoment.HALFWAY, block.name.lowercase(), rules)
+            return false
+        }
+        if (AdSlot.HALFWAY !in gateway.slotsReady.value) {
+            blocked(AdMoment.HALFWAY, NOT_LOADED, rules)
+            return false
+        }
+        return true
+    }
+
+    /** Continue on the halfway card: its ad plays now, unless something changed since the card opened (E9). */
+    suspend fun playHalfway(activity: Activity, ref: CanvasRef, canShow: () -> Boolean = { true }): Boolean {
+        halfwayPlayed += ref
+        return playPlacement(activity, AdSlot.HALFWAY, AdMoment.HALFWAY, AdPlacement.HALFWAY, canShow)
+    }
+
+    /**
+     * A gallery tile is opening a canvas the player already started (1.1.2, ad-placements.md, founder: "just first open
+     * of an already owned image"): the first such open of a session, after the first session, under the gaps, shows
+     * the canvas-open interstitial before the canvas. Suspends until the ad is gone; true when one played.
+     */
+    suspend fun beforeStartedCanvas(activity: Activity, ref: CanvasRef, canShow: () -> Boolean = { true }): Boolean {
+        if (canvasOpenUsed || !monetization.placementOn(AdPlacement.CANVAS_OPEN)) return false
+        val rules = monetization.adRules()
+        val block = monetization.interstitialBlock(context(AdMoment.OPEN_STARTED_CANVAS, sharing(ref)))
+        if (block != null) {
+            if (block != AdBlock.WRONG_MOMENT) blocked(AdMoment.OPEN_STARTED_CANVAS, block.name.lowercase(), rules)
+            return false
+        }
+        if (AdSlot.CANVAS_OPEN !in gateway.slotsReady.value) {
+            blocked(AdMoment.OPEN_STARTED_CANVAS, NOT_LOADED, rules)
+            return false
+        }
+        canvasOpenUsed = true
+        gateway.unwant(AdSlot.CANVAS_OPEN)
+        return playPlacement(activity, AdSlot.CANVAS_OPEN, AdMoment.OPEN_STARTED_CANVAS, AdPlacement.CANVAS_OPEN, canShow)
+    }
+
+    /** Shows a 1.1.2 placement's loaded interstitial and waits for it to close; true when it really showed. */
+    private suspend fun playPlacement(activity: Activity, slot: AdSlot, moment: AdMoment, placement: AdPlacement, canShow: () -> Boolean): Boolean {
+        val rules = monetization.adRules()
+        if (!monetization.placementOn(placement) || !canShow() || !gateway.adsAllowed()) {
+            blocked(moment, CANCELLED, rules)
+            return false
+        }
+        val done = CompletableDeferred<Boolean>()
+        var showed = false
+        val started = withContext(main) {
+            gateway.showSlot(activity, slot, onEarned = {
+                showed = true
+                monetization.onInterstitialShown()
+                analytics.log(AnalyticsEvent.interstitialShown(moment, rules))
+            }) { done.complete(it) }
+        }
+        if (!started) {
+            blocked(moment, NOT_LOADED, rules)
+            return false
+        }
+        done.await()
+        log("$moment interstitial ${if (showed) "shown" else "failed to show"}")
+        return showed
     }
 
     /** Back on the gallery from that completion screen. */
@@ -167,27 +252,38 @@ class Interstitials(
             blocked(ctx.moment, CANCELLED, rules)
             return ReturnAd.NONE
         }
+        // After a fresh finish under the new rules, the plain interstitial goes first and the intro is its fallback
+        // (2026-12-10: the intro was skipped about 85% of the time, and a skip pays nothing). Leaving a canvas offers
+        // only the intro, never a plain interstitial on Back (founder, review D1). Classic keeps the intro first.
+        val plainFirst = rules == AdRules.NEW && ctx.moment == AdMoment.LEAVE_FRESH_COMPLETION
+        if (plainFirst && showPlain(activity, ctx.moment, rules)) return ReturnAd.INTERSTITIAL
         if (AdSlot.REWARDED_INTERSTITIAL in gateway.slotsReady.value) {
             introMoment = ctx.moment
             introRules = rules
             return ReturnAd.INTRO
         }
-        // Leaving a canvas shows only the opt-in intro, never a plain interstitial on Back (founder, review D1).
-        if (ctx.moment == AdMoment.LEAVE_CANVAS) {
+        if (ctx.moment == AdMoment.LEAVE_CANVAS || plainFirst) {
+            log("interstitial allowed, none loaded")
             blocked(ctx.moment, NOT_LOADED, rules)
             return ReturnAd.NONE
         }
+        val shown = showPlain(activity, ctx.moment, rules)
+        if (!shown) blocked(ctx.moment, NOT_LOADED, rules)
+        return if (shown) ReturnAd.INTERSTITIAL else ReturnAd.NONE
+    }
+
+    /** Shows the loaded plain interstitial; false when none is loaded (no fill, or it expired). */
+    private fun showPlain(activity: Activity, moment: AdMoment, rules: AdRules): Boolean {
         val shown = gateway.showInterstitial(
             activity,
             onShown = {
                 monetization.onInterstitialShown()
-                analytics.log(AnalyticsEvent.interstitialShown(ctx.moment, rules))
+                analytics.log(AnalyticsEvent.interstitialShown(moment, rules))
             },
             onClosed = { played -> if (played) _adClosed.value = AdClosed(now(), reward = null) },
         )
         log(if (shown) "interstitial shown" else "interstitial allowed, none loaded")
-        if (!shown) blocked(ctx.moment, NOT_LOADED, rules)
-        return if (shown) ReturnAd.INTERSTITIAL else ReturnAd.NONE
+        return shown
     }
 
     /** [canShow] is the shell's: its Activity is resumed and the gallery is on top. */
@@ -252,9 +348,9 @@ class Interstitials(
             _adClosed.value = AdClosed(now(), reward = null)
             return IntroOutcome.CLOSED_EARLY
         }
-        monetization.earnBonusFills()
+        // A surprise gift since 1.1.2 (ad-placements.md): a roll of the bonus wheel, not 1 fill.
+        val reward = monetization.earnBonusGift()
         analytics.log(AnalyticsEvent.rewardedIntroWatched(moment, rules))
-        val reward = SpotRules.BONUS_FILLS
         analytics.log(AnalyticsEvent.inventoryEarned(reward.item, EarnSource.VIDEO, reward.amount))
         _adClosed.value = AdClosed(now(), reward)
         return IntroOutcome.WATCHED

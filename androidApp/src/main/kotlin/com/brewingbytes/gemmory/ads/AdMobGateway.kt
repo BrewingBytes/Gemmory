@@ -40,17 +40,26 @@ import kotlinx.coroutines.withTimeoutOrNull
 object AdUnits {
     const val REWARDED = BuildConfig.ADMOB_REWARDED
     const val INTERSTITIAL = BuildConfig.ADMOB_INTERSTITIAL
+
+    /** 1.1.2 (ad-placements.md): the gallery's adaptive banner. */
+    const val GALLERY_BANNER = BuildConfig.ADMOB_GALLERY_BANNER
 }
 
 /**
  * The 1.0.7 ad spots' own units (ad-spots CEO D2: revenue per spot by `ad_unit_name`, and archiving a unit in AdMob
  * turns its spot off with no release). [rewardedInterstitial]: the unit is a rewarded interstitial, not a rewarded ad.
  */
-enum class AdSlot(val unit: String, val rewardedInterstitial: Boolean = false) {
+enum class AdSlot(val unit: String, val rewardedInterstitial: Boolean = false, val interstitial: Boolean = false) {
     BONUS(BuildConfig.ADMOB_BONUS),
     GIFT(BuildConfig.ADMOB_GIFT),
     AGAIN(BuildConfig.ADMOB_AGAIN),
     REWARDED_INTERSTITIAL(BuildConfig.ADMOB_REWARDED_INTERSTITIAL, rewardedInterstitial = true),
+
+    /** 1.1.2 (ad-placements.md): the halfway break's interstitial, a high-floor unit. Loaded on the gallery only. */
+    HALFWAY(BuildConfig.ADMOB_HALFWAY, interstitial = true),
+
+    /** 1.1.2: the interstitial before a started canvas opens. Loaded on the gallery only. */
+    CANVAS_OPEN(BuildConfig.ADMOB_CANVAS_OPEN, interstitial = true),
 }
 
 /** How a rewarded load ended. */
@@ -124,9 +133,13 @@ interface AdGateway {
 
     /**
      * Shows [slot]'s ready ad at once, never waiting for a load (eng D4). [onEarned] on the reward; [onClosed] once
-     * it's gone, `shown = false` when it failed to show. False when none is ready.
+     * it's gone, `shown = false` when it failed to show. False when none is ready. An interstitial slot (1.1.2) has no
+     * reward: [onEarned] runs when it starts showing.
      */
     fun showSlot(activity: Activity, slot: AdSlot, onEarned: () -> Unit, onClosed: (shown: Boolean) -> Unit): Boolean = false
+
+    /** Ad requests are allowed now (consent given, SDK up): the gallery banner (1.1.2) loads only then. */
+    fun canRequestAds(): Boolean = false
 }
 
 private val NO_FULL_SCREEN: StateFlow<Boolean> = MutableStateFlow(false).asStateFlow()
@@ -261,7 +274,15 @@ class AdMobGateway(
             Log.i(TAG, "$slot failed: ${error.code} ${error.message}")
             slotLoading -= slot
         }
-        if (slot.rewardedInterstitial) {
+        if (slot.interstitial) {
+            // Interstitials load with the Activity on screen (Unity mediation); none on screen: the next want loads it.
+            val activity = resumed.current() ?: run { slotLoading -= slot; return }
+            InterstitialAd.load(activity, slot.unit, AdRequest.Builder().build(), object : InterstitialAdLoadCallback() {
+                override fun onAdLoaded(ad: InterstitialAd) = loaded(ad)
+
+                override fun onAdFailedToLoad(error: LoadAdError) = failed(error)
+            })
+        } else if (slot.rewardedInterstitial) {
             RewardedInterstitialAd.load(app, slot.unit, AdRequest.Builder().build(), object : RewardedInterstitialAdLoadCallback() {
                 override fun onAdLoaded(ad: RewardedInterstitialAd) = loaded(ad)
 
@@ -285,6 +306,10 @@ class AdMobGateway(
             return false
         }
         val callback = object : FullScreenContentCallback() {
+            override fun onAdShowedFullScreenContent() {
+                if (slot.interstitial) onEarned()
+            }
+
             override fun onAdDismissedFullScreenContent() {
                 _fullScreen.value = false
                 onClosed(true)
@@ -308,6 +333,10 @@ class AdMobGateway(
                 ad.fullScreenContentCallback = callback
                 ad.show(activity) { onEarned() }
             }
+            is InterstitialAd -> {
+                ad.fullScreenContentCallback = callback
+                ad.show(activity)
+            }
         }
         return true
     }
@@ -330,6 +359,8 @@ class AdMobGateway(
     }
 
     private fun canLoad(): Boolean = sdkReady && consent.canRequestAds.value
+
+    override fun canRequestAds(): Boolean = canLoad()
 
     override fun preloadRewarded() {
         if (!canLoad() || freshRewarded() != null || rewardedLoading != null) return
@@ -367,12 +398,15 @@ class AdMobGateway(
             override fun onAdDismissedFullScreenContent() {
                 _fullScreen.value = false
                 onClosed(true)
+                // The next video loads now, so the next tap plays at once (1.1.2: no reload after a show before).
+                preloadRewarded()
             }
 
             override fun onAdFailedToShowFullScreenContent(error: AdError) {
                 Log.i(TAG, "rewarded failed to show: ${error.code} ${error.message}")
                 _fullScreen.value = false
                 onClosed(false)
+                preloadRewarded()
             }
         }
         _fullScreen.value = true

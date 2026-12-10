@@ -719,15 +719,16 @@
     <string name="gift_watch">Гледай видео, за да завъртиш</string>
     <string name="gift_not_now">Не сега</string>
     <string name="gift_row_body">Гледай кратко видео, за да завъртиш днешното колело.</string>
-    <plurals name="intro_title">
-        <item quantity="one">Кратко видео за %1$d запълване</item>
-        <item quantity="other">Кратко видео за %1$d запълвания</item>
-    </plurals>
     <plurals name="intro_body">
         <item quantity="one">Започва след %1$d секунда. Пропусни, ако не искаш.</item>
         <item quantity="other">Започва след %1$d секунди. Пропусни, ако не искаш.</item>
     </plurals>
     <string name="intro_body_untimed">Започва, когато докоснеш „Гледай сега“. Пропусни, ако не искаш.</string>
+    <string name="bonus_watch_gift">Гледай видео: подарък изненада</string>
+    <string name="intro_title_gift">Кратко видео за подарък изненада</string>
+    <string name="halfway_title">Кратка почивка</string>
+    <string name="halfway_body">Браво. Следва реклама, после се връщаш към камъчетата.</string>
+    <string name="halfway_continue">Продължи</string>
     <string name="intro_skip">Пропусни</string>
     <string name="intro_watch">Гледай сега</string>
     <!-- 1.0.9 "Don't want ads?" sheet (ads-reminder.md, design DR5-DR7). -->
