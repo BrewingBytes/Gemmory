@@ -194,10 +194,14 @@ jobs:
           xcrun simctl boot "$udid"
           xcrun simctl bootstatus "$udid" -b
 
+      # A UI test that fails runs once more (only that test) and fails the job only if it fails again. The 3-core runner
+      # is sometimes slow enough to run out a UI wait or Apple's own audit ("Audit failed to complete in time"); a
+      # different test failed in each red run on 2026-12-11, main's included. The xcresult keeps both attempts.
       - name: XCTests on the ${{ matrix.simulator }}
         timeout-minutes: ${{ matrix.test-minutes }}
         run: |
           xcodebuild test-without-building -project "$PROJECT" -scheme "$SCHEME" \
+            -retry-tests-on-failure -test-iterations 2 \
             -destination "id=$SIM_UDID" -derivedDataPath build/ios-dd \
             -resultBundlePath build/ios-results/${{ matrix.device }}.xcresult
 
