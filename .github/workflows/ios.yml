@@ -8,7 +8,7 @@
 #    labelled `android-hotfix`, where it passes at once and the jobs still run and report
 #    (.github/scripts/ios-gate.sh). No job is named `ios-gate`: a green job of that name would satisfy the check.
 #  - `testflight`: an `ios-v<marketing>+<build>` tag (e.g. `ios-v0.1.0+1`) archives, signs and uploads to TestFlight,
-#    then sends the dSYMs to Crashlytics. `v*` tags stay Android (testlab.yml).
+#    then sends the dSYMs to Crashlytics (the iOS Firebase app since T65 Stage 2). `v*` tags stay Android (testlab.yml).
 # Pins: the macos-26 image's Xcode 26.6 and its iOS 26.5 simulators. Moving either is its own PR (workflow.md → iOS).
 name: iOS
 
@@ -112,7 +112,8 @@ jobs:
     # Label changes only re-post the gate; they never rebuild.
     if: ${{ !startsWith(github.ref, 'refs/tags/') && github.event.action != 'labeled' && github.event.action != 'unlabeled' }}
     runs-on: macos-26
-    timeout-minutes: 45
+    # The build (30) + simulator (10) + iPad tests (20) fit, with setup (#251).
+    timeout-minutes: 60
     # PRs run the iPhone only; the merge queue and main add the iPad. The org runs only a few macOS jobs at once, and
     # three per PR left them queued for half an hour; the queue still checks the iPad before anything reaches main.
     strategy:
@@ -152,13 +153,21 @@ jobs:
           path: ~/.konan
           key: konan-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('gradle/libs.versions.toml') }}
 
+      # The Swift packages (Firebase, UMP, T65), keyed on their pinned versions.
+      - name: Cache the Swift packages
+        uses: actions/cache@v4
+        with:
+          path: build/ios-dd/SourcePackages
+          key: spm-${{ runner.os }}-${{ hashFiles('iosApp/iosApp.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
+
       # Release, as the scheme's test action says: Debug Kotlin/Native runs the app so slowly on the runner's simulator
       # that a launch took 4 min (#168). The Release link is the long part of this job: about 10 min alone on the
       # 3-core runner, and 17-25 with a simulator booting beside it (measured on #199), so the simulator boots after.
+      # 16 min on main by 2026-12-08, and past 20 once CrashKiOS joined the framework (#251), hence 30.
       # Signed ad hoc ("-", no team): an unsigned simulator app has no Keychain (SecItem gives -34018), and the photo
       # canvases' key lives there (eng D11, PhotoCipherTests).
       - name: Build GemmoryKit, the app and the UI tests
-        timeout-minutes: 20
+        timeout-minutes: 30
         run: |
           xcodebuild build-for-testing -project "$PROJECT" -scheme "$SCHEME" \
             -destination 'generic/platform=iOS Simulator' -derivedDataPath build/ios-dd \
@@ -407,6 +416,13 @@ jobs:
           echo "PROFILE_NAME=$name" >> "$GITHUB_ENV"
           echo "Profile: $name ($uuid)"
 
+      # The Swift packages (Firebase, UMP, T65), keyed on their pinned versions.
+      - name: Cache the Swift packages
+        uses: actions/cache@v4
+        with:
+          path: build/ios-dd/SourcePackages
+          key: spm-${{ runner.os }}-${{ hashFiles('iosApp/iosApp.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
+
       - name: Archive
         timeout-minutes: 30
         env:
@@ -451,30 +467,18 @@ jobs:
             -authenticationKeyPath "$key" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
           rm -f "$key"
 
-      # Crashlytics symbolicates with the archive's dSYMs (the app's, which hold the statically linked Kotlin code).
-      # Firebase's upload-symbols is fetched at a pinned firebase-ios-sdk commit and checked against its git blob id.
-      # Until the iOS Firebase app exists (Stage 2) there is no GoogleService-Info.plist and the upload is skipped.
+      # Crashlytics symbolicates with the archive's dSYMs (the app's, which hold the statically linked Kotlin code),
+      # sent with the upload-symbols of the firebase-ios-sdk the app was built with (Package.resolved) and the
+      # committed GoogleService-Info.plist (it names the Firebase app; it isn't a secret, like google-services.json).
       # After a successful TestFlight upload the build number is spent, so a failure here must not fail the release:
       # the dSYMs are kept as an artifact and can be sent by hand (upload-symbols -gsp … -p ios <dSYMs>).
       - name: Upload the dSYMs to Crashlytics
         continue-on-error: true
-        env:
-          IOS_GOOGLE_SERVICE_INFO_PLIST: ${{ secrets.IOS_GOOGLE_SERVICE_INFO_PLIST }}
-          FIREBASE_SDK_COMMIT: dc6dfd442b1f3ec215ed62b8beb2623ffab010d6 # tag 13.1.1
-          UPLOAD_SYMBOLS_BLOB: 6ac5ec0e48e1a0d23c8010132bd71c39caffc036
         run: |
           ls "$ARCHIVE/dSYMs"
           (cd "$ARCHIVE" && zip -qr "$GITHUB_WORKSPACE/build/dSYMs.zip" dSYMs)
-          if [ -z "$IOS_GOOGLE_SERVICE_INFO_PLIST" ]; then
-            echo "::warning::dSYMs not sent to Crashlytics: no IOS_GOOGLE_SERVICE_INFO_PLIST secret (the iOS Firebase app comes in Stage 2). They're in the ios-dsyms artifact."
-            exit 0
-          fi
-          base64 --decode <<<"$IOS_GOOGLE_SERVICE_INFO_PLIST" > build/GoogleService-Info.plist
-          curl -fsSL -o build/upload-symbols \
-            "https://raw.githubusercontent.com/firebase/firebase-ios-sdk/$FIREBASE_SDK_COMMIT/Crashlytics/upload-symbols"
-          [ "$(git hash-object build/upload-symbols)" = "$UPLOAD_SYMBOLS_BLOB" ] || { echo '::error::upload-symbols changed'; exit 1; }
-          chmod +x build/upload-symbols
-          build/upload-symbols -gsp build/GoogleService-Info.plist -p ios "$ARCHIVE/dSYMs"
+          build/ios-dd/SourcePackages/checkouts/firebase-ios-sdk/Crashlytics/upload-symbols \
+            -gsp iosApp/iosApp/GoogleService-Info.plist -p ios "$ARCHIVE/dSYMs"
 
       - uses: actions/upload-artifact@v5
         if: ${{ !cancelled() }}

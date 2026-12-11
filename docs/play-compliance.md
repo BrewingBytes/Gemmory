@@ -156,6 +156,10 @@ Project `gemmory-3e776`.
 5. Save. Changes take up to 5 minutes.
 6. **Check it worked** (same day): on `gemmory_play`, install the current build from Play, accept the consent form and open the app twice. Within a few minutes the version must show in Firebase Console → Crashlytics (crash-free statistics count its users) and in Analytics → Realtime. If not, `adb logcat | grep -i -E "firebase|installations|403"` shows `API_KEY_ANDROID_APP_BLOCKED` or `PERMISSION_DENIED`: re-check the SHA-1s (the Play build is signed with the app-signing key, not the upload key). To roll back, set Application restrictions to None.
 
+### The iOS API key (T65 Stage 2)
+
+`iosApp/iosApp/GoogleService-Info.plist` is committed too, with its own key ("iOS key (auto created by Firebase)", the plist's `API_KEY`). Same page → open it → **Application restrictions** → **iOS apps** → add the bundle ID `com.brewingbytes.gemmory` → leave the API list as Firebase set it → Save. **Check it worked:** a Debug simulator build launched with `-firebase` (README → iOS) still shows in Crashlytics and Analytics → Realtime; a blocked key logs `API_KEY_IOS_APP_BLOCKED` in the simulator's log (`xcrun simctl spawn booted log show --last 5m --predicate 'process == "Gemmory"' | grep -i 403`).
+
 ## Test Lab CI credentials (Google Cloud Console)
 
 The encoder smoke job (`.github/workflows/testlab.yml`, #11; README → "Encoder smoke on Firebase Test Lab") logs in to project `gemmory-3e776` with Workload Identity Federation: GitHub's short-lived OIDC token is exchanged for the service account below, and only workflows in `BrewingBytes/Gemmory` can do it. No key is created, so there is nothing to leak or rotate. Test Lab gets the debug APKs and the tests' synthetic canvases only, never a player's photo, so the Data safety answers don't change.
@@ -191,7 +195,7 @@ What Gemmory declares in App Store Connect, and why (plan `docs/designs/gemmory-
 | Diagnostics → Crash data, Performance data, Other diagnostic data | No | No | App functionality, Analytics, Third-party advertising | Crashlytics, always on (D17); AdMob and Unity ad performance (Stage 3) |
 | Usage data → Product interaction | No | Yes | Analytics, Third-party advertising | Firebase Analytics events, only after UMP consent (Stage 2); Unity's declared app-interaction use (Stage 3) |
 | Usage data → Advertising data | Yes | Yes | Third-party advertising | AdMob, Unity (Stage 3) |
-| Identifiers → Device ID | Yes | Yes | Third-party advertising, Analytics, App functionality | the IDFA (read only when ATT is allowed), the IDFV and the Firebase installation ID (Stage 2-3) |
+| Identifiers → Device ID | Yes | Yes | Third-party advertising, Analytics, App functionality | the IDFA (read only when ATT is allowed, Stage 3) and the Firebase installation ID (Stage 2). Not the IDFV: Info.plist turns Analytics' IDFV collection off (T65) |
 | Identifiers → User ID | Yes | No | App functionality | Unity's declared "personal identifiers", as on Play (Stage 3) |
 | Location → Coarse location | Yes | Yes | Third-party advertising, Analytics | IP-derived region (AdMob, Unity, Analytics) |
 | Purchases → Purchase history | Yes | Yes | Analytics, Third-party advertising | Analytics purchase events, our `vip_purchased` / `remove_ads_purchased` and the family-shared tag (`entitlement_source`, eng D26); Unity's declared purchase-history use (Stage 3) |
@@ -241,9 +245,9 @@ An `ios-v<marketing>+<build>` tag runs the `testflight` job in `.github/workflow
    - `IOS_DIST_CERT_P12` = `base64 -i dist.p12 | pbcopy`, and `IOS_DIST_CERT_PASSWORD` = its export password.
    - `IOS_PROVISIONING_PROFILE` = `base64 -i Gemmory_App_Store.mobileprovision | pbcopy`.
    - `ASC_KEY_ID`, `ASC_ISSUER_ID`, and `ASC_KEY_P8` = the whole `.p8` file's text.
-   - From Stage 2, when the iOS app is added to Firebase project `gemmory-3e776`: `IOS_GOOGLE_SERVICE_INFO_PLIST` = `base64 -i GoogleService-Info.plist | pbcopy`. Until then the job skips the Crashlytics upload with a warning and keeps the dSYMs as the `ios-dsyms-…` artifact.
+   - No Firebase secret: the iOS app's `GoogleService-Info.plist` is committed (`iosApp/iosApp/`, since T65 Stage 2; it names the Firebase app and isn't a secret, like `google-services.json`), and the job sends the dSYMs with it and the `upload-symbols` of the Firebase SDK the app was built with. A failed upload keeps the dSYMs as the `ios-dsyms-…` artifact.
 6. **TestFlight group.** App Store Connect → the app → TestFlight → Internal Testing → **+** a group with yourself, so each processed build reaches your phone.
-7. **Check it worked:** `git tag ios-v0.0.1+1 && git push origin ios-v0.0.1+1`. The job goes green, the build shows under TestFlight after Apple processes it, and (once step 5's plist exists) Crashlytics → dSYMs lists the build's UUID.
+7. **Check it worked:** `git tag ios-v0.0.1+1 && git push origin ios-v0.0.1+1`. The job goes green, the build shows under TestFlight after Apple processes it, and Crashlytics → dSYMs lists the build's UUID.
 
 Delete the local `.p12`, `.mobileprovision` and `.p8` copies once the secrets are saved; keep the `.p12` and its password in the password manager.
 

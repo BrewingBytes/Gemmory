@@ -10,6 +10,15 @@ import GemmoryKit
 /// canvas brackets each draw in a signpost interval that the frame-gate XCTest reads (eng D12).
 @main
 struct GemmoryApp: App {
+    init() {
+        // Firebase first, where the build sends (Telemetry.swift), so Crashlytics catches everything after it.
+        ComposeView.firebase = FirebaseStart.startIfSending()
+        #if DEBUG
+        // The forced Kotlin crash for the Crashlytics check (eng D15, README → iOS).
+        if ProcessInfo.processInfo.arguments.contains("-crash-kotlin") { IosCrashlyticsKt.crashKotlinSoon() }
+        #endif
+    }
+
     var body: some Scene {
         WindowGroup {
             if ProcessInfo.processInfo.arguments.contains("-cipher-check") {
@@ -23,6 +32,8 @@ struct GemmoryApp: App {
 }
 
 struct ComposeView: UIViewControllerRepresentable {
+    static var firebase = false
+
     func makeUIViewController(context: Context) -> UIViewController {
         let args = ProcessInfo.processInfo.arguments
         if args.contains("-spike") {
@@ -30,8 +41,10 @@ struct ComposeView: UIViewControllerRepresentable {
                 probe: SignpostProbe(), autoBench: args.contains("-bench"), reset: args.contains("-reset"))
         }
         return GemmoryViewControllerKt.GemmoryViewController(
-            cipher: KeychainPhotoCipher(), background: BackgroundEncoder(), reset: args.contains("-reset"),
-            photoFixture: args.contains("-photo-fixture"))
+            cipher: KeychainPhotoCipher(), background: BackgroundEncoder(), consentForms: UmpConsentForms(),
+            crashlytics: Self.firebase, analytics: Self.firebase ? FirebaseAnalyticsSink() : nil,
+            reset: args.contains("-reset"), photoFixture: args.contains("-photo-fixture"),
+            skipConsent: args.contains("-skip-consent"))
     }
 
     func updateUIViewController(_ uiViewController: UIViewController, context: Context) {}

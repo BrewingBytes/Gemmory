@@ -2,6 +2,9 @@ package com.brewingbytes.gemmory.app
 
 import androidx.compose.ui.graphics.ImageBitmap
 import com.brewingbytes.gemmory.ads.AdsOffAccess
+import com.brewingbytes.gemmory.ads.ConsentForms
+import com.brewingbytes.gemmory.ads.IosConsent
+import com.brewingbytes.gemmory.ads.NoConsentForms
 import com.brewingbytes.gemmory.ads.PlayerAccess
 import com.brewingbytes.gemmory.bundled.BundledPictures
 import com.brewingbytes.gemmory.bundled.TodaysPicks
@@ -38,7 +41,13 @@ import com.brewingbytes.gemmory.storage.StorageLayout
 import com.brewingbytes.gemmory.storage.toByteArray
 import com.brewingbytes.gemmory.streak.StreakSource
 import com.brewingbytes.gemmory.telemetry.Analytics
+import com.brewingbytes.gemmory.telemetry.AnalyticsEvent
+import com.brewingbytes.gemmory.telemetry.AnalyticsSink
+import com.brewingbytes.gemmory.telemetry.ConsentFirst
+import com.brewingbytes.gemmory.telemetry.IosCrashlyticsReporter
+import com.brewingbytes.gemmory.telemetry.IosFirebaseAnalytics
 import com.brewingbytes.gemmory.telemetry.NonFatalReporter
+import com.brewingbytes.gemmory.telemetry.PlayerTier
 import com.brewingbytes.gemmory.timelapse.EncodeManager
 import com.brewingbytes.gemmory.timelapse.IosArtAssets
 import com.brewingbytes.gemmory.timelapse.IosVideoEncoder
@@ -49,6 +58,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.ExperimentalResourceApi
 import platform.Foundation.NSApplicationSupportDirectory
 import platform.Foundation.NSBundle
@@ -66,9 +77,19 @@ import platform.Foundation.dataWithContentsOfURL
  * in Application Support (the photo canvases, ledger and remote cache excluded from backup, [StorageLayout.neverBackedUp])
  * and the cache in Caches; the key-value files are `NSUserDefaults` suites of the same names as Android's. Services
  * whose stage hasn't come are the ones in `NotYetOnIos.kt`.
+ *
+ * Firebase (Stage 2, eng D15) as on Android: [crashlytics] sends crashes and non-fatals, [analyticsSink] events under
+ * the UMP consent from [consentForms]. The Swift shell passes them only in builds that send (`GemmoryApp.swift`);
+ * otherwise both log to the console, as Android's debug builds log to Logcat.
  */
 @OptIn(ExperimentalForeignApi::class)
-class IosServices(cipher: PhotoCipher, private val background: BackgroundEncodes = NoBackgroundEncodes) : PlatformServices {
+class IosServices(
+    cipher: PhotoCipher,
+    private val background: BackgroundEncodes = NoBackgroundEncodes,
+    consentForms: ConsentForms = NoConsentForms,
+    crashlytics: Boolean = false,
+    analyticsSink: AnalyticsSink? = null,
+) : PlatformServices {
     private val stores = mutableMapOf<String, KeyValueStore>()
 
     override fun keyValue(name: String): KeyValueStore {
@@ -110,8 +131,8 @@ class IosServices(cipher: PhotoCipher, private val background: BackgroundEncodes
         }
     }
 
-    /** Logged to the console until Crashlytics with CrashKiOS (Stage 2, a later PR, eng D15). */
-    override val reporter: NonFatalReporter = NonFatalReporter.Logcat
+    /** Crashlytics with CrashKiOS where the build sends (eng D15, design D17: always on), the console otherwise. */
+    override val reporter: NonFatalReporter = NonFatalReporter.forBuild(crashlytics) { IosCrashlyticsReporter.start() }
 
     override val appScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
@@ -126,8 +147,15 @@ class IosServices(cipher: PhotoCipher, private val background: BackgroundEncodes
 
     override fun words(): Words = shown
 
-    /** Firebase Analytics under UMP consent comes in a later Stage 2 PR (eng D15). */
-    override val analytics: Analytics = Analytics.None
+    /** UMP consent (R3-7): Firebase Analytics' Consent Mode, Settings' Privacy choices, and the ads' at Stage 3. */
+    val consent = IosConsent(consentForms, keyValue(StorageLayout.Prefs.CONSENT))
+
+    /**
+     * Firebase Analytics under UMP consent where the build sends, the console otherwise (#12). Nothing reaches it
+     * before the saved consent does ([ConsentFirst], eng D6), which is applied at once; later changes follow.
+     */
+    override val analytics: Analytics = ConsentFirst(Analytics.forBuild(analyticsSink != null) { IosFirebaseAnalytics(analyticsSink!!) })
+        .also { it.consent(consent.consentMode.value) }
 
     private val dayClock = DayClock(::nowMillis, ::timeZone)
 
@@ -178,6 +206,18 @@ class IosServices(cipher: PhotoCipher, private val background: BackgroundEncodes
     val adsOff = AdsOffAccess(files, dayClock, appScope, reporter)
 
     override val access: PlayerAccess = adsOff
+
+    init {
+        // Consent Mode v2 from the UMP result, on every change (R3-7); the saved one was applied above.
+        appScope.launch { consent.consentMode.collect { analytics.consent(it) } }
+        // The `tier` user property (1.0.7, analytics D22), again on every entitlement and consent change, since
+        // ConsentFirst drops it until consent is applied.
+        appScope.launch {
+            combine(access.entitlements, consent.consentMode) { e, _ -> e }.collect { e ->
+                analytics.userProperty(AnalyticsEvent.TIER, PlayerTier.of(e).param)
+            }
+        }
+    }
 
     override val progress: PlayerProgress = NoProgress
 

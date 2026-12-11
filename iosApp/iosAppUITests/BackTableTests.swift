@@ -9,7 +9,7 @@ final class BackTableTests: XCTestCase {
 
     func testEdgeSwipeGoesBackExceptOnTheCanvas() {
         let app = XCUIApplication()
-        app.launchArguments = ["-reset", "-AppleLanguages", "(en)"]
+        app.launchArguments = ["-reset", "-skip-consent", "-AppleLanguages", "(en)"]
         app.launch()
         let starter = app.descendants(matching: .any)["tile-bundled-starter"]
         XCTAssertTrue(starter.waitForExistence(timeout: 30))
