@@ -17,8 +17,11 @@ enum class Unavailable {
 
 /** CEO D7 + eng D15: a grace unlock only when the network is real, the ad SDK is up and the network had nothing. */
 object RewardedRules {
-    /** How long the button may say "Loading video…" before the load counts as [LoadFailure.TIMEOUT]. */
-    const val LOAD_TIMEOUT_MS = 5_000L
+    /**
+     * How long the button may say "Loading video…" before the load counts as [LoadFailure.TIMEOUT]. 10 s from 1.1.2
+     * (was 5): about 1 tap in 5 on a video got nothing while AdMob filled 99.9% of requests (2026-12-10).
+     */
+    const val LOAD_TIMEOUT_MS = 10_000L
 
     /**
      * [online]: the device has a validated network. [sdkReady]: the ad SDK finished initializing (after consent).

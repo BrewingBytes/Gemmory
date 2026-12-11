@@ -673,13 +673,15 @@
     <string name="gift_watch">動画を見て回す</string>
     <string name="gift_not_now">今はしない</string>
     <string name="gift_row_body">短い動画を見て、今日のルーレットを回しましょう。</string>
-    <plurals name="intro_title">
-        <item quantity="other">塗りつぶし%1$d回分の短い動画</item>
-    </plurals>
     <plurals name="intro_body">
         <item quantity="other">%1$d秒後に始まります。見ない場合はスキップしてください。</item>
     </plurals>
     <string name="intro_body_untimed">「今すぐ見る」をタップすると始まります。見ない場合はスキップしてください。</string>
+    <string name="bonus_watch_gift">動画を見る：サプライズギフト</string>
+    <string name="intro_title_gift">短い動画でサプライズギフト</string>
+    <string name="halfway_title">ひと休み</string>
+    <string name="halfway_body">よくできました。このあと広告が流れ、終わったらジェムに戻ります。</string>
+    <string name="halfway_continue">続ける</string>
     <string name="intro_skip">スキップ</string>
     <string name="intro_watch">今すぐ見る</string>
     <!-- 1.0.9 "Don't want ads?" sheet (ads-reminder.md, design DR5-DR7). -->

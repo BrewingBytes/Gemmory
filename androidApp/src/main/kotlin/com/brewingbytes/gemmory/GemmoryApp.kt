@@ -438,6 +438,8 @@ class GemmoryApp : Application() {
         adsOn = adsOn,
         // Ad-moments C1/E8: the signed catalog's rollback switch, from the cached verified catalog (offline keeps it).
         rules = { if (::remote.isInitialized) remote.catalog()?.adRules ?: AdRules.NEW else AdRules.NEW },
+        // 1.1.2 (ad-placements.md): the catalog's per-placement kill switch, from the same cached catalog.
+        placementsOff = { if (::remote.isInitialized) remote.catalog()?.adsOff.orEmpty() else emptySet() },
     )
 
     /** The streak celebration shows (#101); a connected test that asserts the plain return chain turns it off. */

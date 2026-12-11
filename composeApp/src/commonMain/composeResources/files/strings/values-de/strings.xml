@@ -719,15 +719,16 @@
     <string name="gift_watch">Video ansehen und drehen</string>
     <string name="gift_not_now">Nicht jetzt</string>
     <string name="gift_row_body">Sieh ein kurzes Video und dreh das heutige Rad.</string>
-    <plurals name="intro_title">
-        <item quantity="one">Ein kurzes Video für %1$d Füllung</item>
-        <item quantity="other">Ein kurzes Video für %1$d Füllungen</item>
-    </plurals>
     <plurals name="intro_body">
         <item quantity="one">Es startet in %1$d Sekunde. Überspring es, wenn du magst.</item>
         <item quantity="other">Es startet in %1$d Sekunden. Überspring es, wenn du magst.</item>
     </plurals>
     <string name="intro_body_untimed">Es startet, wenn du auf „Jetzt ansehen“ tippst. Überspring es, wenn du magst.</string>
+    <string name="bonus_watch_gift">Video ansehen: Überraschungsgeschenk</string>
+    <string name="intro_title_gift">Ein kurzes Video für ein Überraschungsgeschenk</string>
+    <string name="halfway_title">Eine kurze Pause</string>
+    <string name="halfway_body">Gut gemacht. Gleich kommt eine Werbung, danach geht es mit deinen Steinchen weiter.</string>
+    <string name="halfway_continue">Weiter</string>
     <string name="intro_skip">Überspringen</string>
     <string name="intro_watch">Jetzt ansehen</string>
     <!-- 1.0.9 "Don't want ads?" sheet (ads-reminder.md, design DR5-DR7). -->

@@ -6,17 +6,12 @@ package com.brewingbytes.gemmory.policy
  * loaded (CEO D2), which the caller checks. VIP sees none (no inventory); Remove-ads players see all three.
  */
 object SpotRules {
-    /** The completion bonus's and the rewarded interstitial's reward, as a [Spin] for the shared result line. */
-    val BONUS_FILLS: Spin get() = Spin(BonusFill, Item.FILLS, Inventory.FILLS_PER_BONUS)
-
-    private object BonusFill : WheelSlice {
-        override val item = Item.FILLS
-        override val amount = Inventory.FILLS_PER_BONUS
-        override val percent = 100
-    }
-
-    /** The completion bonus starts at this many finished pictures (DR-D3: the first finish stays clean, D8). */
-    const val BONUS_FROM_FINISH = 2
+    /**
+     * The completion bonus starts at this many finished pictures. DR-D3 kept the first finish clean (2); from 2026-12-10
+     * the first finish may show a pop-up ad on the way out (ad-moments F1), so the opt-in video that skips it is
+     * offered there too (founder).
+     */
+    const val BONUS_FROM_FINISH = 1
 
     /** The bonus pays once per canvas, ever (office hours: Play again / Start over can't farm it). */
     fun bonusId(canvasId: String): String = "bonus-$canvasId"

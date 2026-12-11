@@ -765,17 +765,17 @@
     <string name="gift_watch">Mira un video para girar</string>
     <string name="gift_not_now">Ahora no</string>
     <string name="gift_row_body">Mira un video corto para girar la rueda de hoy.</string>
-    <plurals name="intro_title">
-        <item quantity="one">Un video corto por %1$d relleno</item>
-        <item quantity="many">Un video corto por %1$d de rellenos</item>
-        <item quantity="other">Un video corto por %1$d rellenos</item>
-    </plurals>
     <plurals name="intro_body">
         <item quantity="one">Empieza en %1$d segundo. Omítelo si prefieres.</item>
         <item quantity="many">Empieza en %1$d de segundos. Omítelo si prefieres.</item>
         <item quantity="other">Empieza en %1$d segundos. Omítelo si prefieres.</item>
     </plurals>
     <string name="intro_body_untimed">Empieza cuando tocas Ver ahora. Omítelo si prefieres.</string>
+    <string name="bonus_watch_gift">Mira un video: regalo sorpresa</string>
+    <string name="intro_title_gift">Un video corto por un regalo sorpresa</string>
+    <string name="halfway_title">Una pausa corta</string>
+    <string name="halfway_body">Buen trabajo. Ahora viene un anuncio y luego vuelves a tus gemas.</string>
+    <string name="halfway_continue">Continuar</string>
     <string name="intro_skip">Omitir</string>
     <string name="intro_watch">Ver ahora</string>
     <!-- 1.0.9 "Don't want ads?" sheet (ads-reminder.md, design DR5-DR7). -->

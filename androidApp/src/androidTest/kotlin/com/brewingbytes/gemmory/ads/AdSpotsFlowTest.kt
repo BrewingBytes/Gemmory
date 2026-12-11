@@ -5,6 +5,7 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -74,7 +75,9 @@ class AdSpotsFlowTest {
 
     /** Every slot loaded; a shown video pays at once, and its slot loads again. */
     private class FakeSlots : AdGateway {
-        val ready = MutableStateFlow(AdSlot.entries.toSet())
+        // The 1.1.2 interstitial placements start unloaded; theHalfwayBreak loads its own.
+        val ready = MutableStateFlow(AdSlot.entries.toSet() - AdSlot.HALFWAY - AdSlot.CANVAS_OPEN)
+        val shownSlots = mutableListOf<AdSlot>()
         override val slotsReady: StateFlow<Set<AdSlot>> = ready
         override val sdkReady = true
 
@@ -95,6 +98,7 @@ class AdSpotsFlowTest {
         override fun showInterstitial(activity: Activity, onShown: () -> Unit) = false
 
         override fun showSlot(activity: Activity, slot: AdSlot, onEarned: () -> Unit, onClosed: (shown: Boolean) -> Unit): Boolean {
+            shownSlots += slot
             Handler(Looper.getMainLooper()).post {
                 onEarned()
                 onClosed(true)
@@ -209,13 +213,14 @@ class AdSpotsFlowTest {
         compose.onNodeWithTag("completion-done").performClick()
         waitFor(hasTestTag(INTRO_SKIP_TAG), timeout = 15_000)
         shot("3-intro")
-        val beforeIntro = app.monetization.inventory.value.fills
+        val beforeIntro = heldItems(app.monetization.inventory.value)
         compose.onNodeWithTag(INTRO_WATCH_TAG).performClick()
-        waitFor(hasText("1 fill added to your inventory."), timeout = 15_000)
-        assertEquals(beforeIntro + 1, app.monetization.inventory.value.fills)
+        // A surprise gift since 1.1.2 (ad-placements.md): fills, a picture unlock or a photo canvas.
+        waitFor(hasText("added to your inventory.", substring = true), timeout = 15_000)
+        assertTrue(heldItems(app.monetization.inventory.value) > beforeIntro, "the intro's gift paid")
         // 1.0.9: the ad played, so the "Don't want ads?" sheet follows once today, leading with the reward (DR3).
         waitFor(hasTestTag(ADS_REMINDER_DISMISS_TAG), timeout = 15_000)
-        compose.onNodeWithTag(SHEET_LEAD_TAG).assertTextEquals("1 fill added to your inventory.")
+        compose.onNodeWithTag(SHEET_LEAD_TAG).assert(hasText("added to your inventory.", substring = true))
         compose.onNodeWithTag(SHEET_TITLE_TAG).assertTextEquals("Don't want ads?")
         compose.onNodeWithTag(ADS_REMINDER_REMOVE_TAG).assertExists()
         compose.onNodeWithTag(ADS_REMINDER_VIP_TAG).assertExists()
@@ -226,11 +231,11 @@ class AdSpotsFlowTest {
         // The next finish's bonus, watched: 1 fill, and its exit shows no ad of either format.
         finish("spot2")
         waitFor(hasTestTag(BONUS_TAG), timeout = 15_000)
-        val fills = app.monetization.inventory.value.fills
+        val beforeBonus = heldItems(app.monetization.inventory.value)
         compose.onNodeWithTag(BONUS_TAG).performClick()
         waitFor(hasTestTag("$BONUS_TAG-granted"), timeout = 15_000)
         shot("5-completion-bonus-granted")
-        assertEquals(fills + 1, app.monetization.inventory.value.fills)
+        assertTrue(heldItems(app.monetization.inventory.value) > beforeBonus, "the bonus's gift paid")
         compose.onNodeWithTag("completion-done").performClick()
         waitFor(hasTestTag("gallery-grid"))
         Thread.sleep(2_000)
@@ -261,8 +266,7 @@ class AdSpotsFlowTest {
         waitFor(hasTestTag("wheel-again-granted"), timeout = 15_000)
         shot("9-same-again-granted")
         val after = app.monetization.inventory.value
-        val held = { s: InventoryState -> s.fills + s.canvases + s.tokens + s.freezes }
-        assertTrue(held(after) > held(before), "the slice paid once more")
+        assertTrue(heldItems(after) > heldItems(before), "the slice paid once more")
     }
 
     /** Opens My Photos' [id] canvas, places [gems] gems and goes Back (ad-moments F2). */
@@ -301,4 +305,41 @@ class AdSpotsFlowTest {
         compose.onNodeWithTag(INTRO_SKIP_TAG).performClick()
         waitFor(hasTestTag("gallery-grid"))
     }
+
+    /**
+     * 1.1.2 (ad-placements.md #3): the gem that takes a sheet across 50% opens the break card; Continue plays the
+     * halfway interstitial and the canvas stays.
+     */
+    @Test
+    fun theHalfwayBreak() {
+        ads.ready.value += AdSlot.HALFWAY
+        scenario = ActivityScenario.launch(MainActivity::class.java)
+        waitFor(hasTestTag("tile-bundled-starter"))
+        waitFor(hasText("Today's gift"), timeout = 15_000)
+        compose.onNodeWithTag("wheel-not-now").performClick()
+        // The gallery loads the placements (nothing loads during play).
+        compose.openMyPhotos()
+        waitFor(hasTestTag("tile-photo-spot1"))
+        compose.onNodeWithTag("tile-photo-spot1").performClick()
+        compose.waitUntil(LOAD_WAIT_MS) { session()?.viewport?.isLaidOut == true }
+        val s = session()!!
+        instrumentation.runOnMainSync { repeat(23) { s.placeNext() } }
+        Thread.sleep(1_000)
+        assertTrue(compose.onAllNodes(hasTestTag(HALFWAY_CONTINUE_TAG)).fetchSemanticsNodes().isEmpty(), "no card below half")
+        instrumentation.runOnMainSync { s.placeNext() }
+        waitFor(hasTestTag(HALFWAY_CONTINUE_TAG), timeout = 15_000)
+        Thread.sleep(800)
+        shot("12-halfway-break")
+        compose.onNodeWithTag(HALFWAY_CONTINUE_TAG).performClick()
+        compose.waitUntil(LOAD_WAIT_MS) { AdSlot.HALFWAY in ads.shownSlots }
+        compose.waitUntil(LOAD_WAIT_MS) { compose.onAllNodes(hasTestTag(HALFWAY_CONTINUE_TAG)).fetchSemanticsNodes().isEmpty() }
+        assertEquals(24, session()?.placedCount, "back on the same canvas")
+        // One break per visit: 75% asks nothing more.
+        instrumentation.runOnMainSync { repeat(12) { s.placeNext() } }
+        Thread.sleep(1_500)
+        assertTrue(compose.onAllNodes(hasTestTag(HALFWAY_CONTINUE_TAG)).fetchSemanticsNodes().isEmpty(), "one break per visit")
+        assertEquals(1, ads.shownSlots.count { it == AdSlot.HALFWAY })
+    }
+
+    private fun heldItems(s: InventoryState) = s.fills + s.canvases + s.tokens + s.freezes
 }

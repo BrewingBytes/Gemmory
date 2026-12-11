@@ -37,7 +37,7 @@ const val INTRO_WATCH_TAG = "intro-watch"
  * countdown at all: the video starts only on Watch now (WCAG 2.2.1, the design system's no-timeout rule under TalkBack).
  */
 @Composable
-fun RewardedIntroSheet(fills: Int, onWatch: () -> Unit, onSkip: () -> Unit, touchExplorationForTest: Boolean? = null) {
+fun RewardedIntroSheet(onWatch: () -> Unit, onSkip: () -> Unit, touchExplorationForTest: Boolean? = null) {
     val words = LocalWords.current
     val exploring = rememberTouchExploration()
     val timed = remember { !(touchExplorationForTest ?: exploring()) }
@@ -53,7 +53,8 @@ fun RewardedIntroSheet(fills: Int, onWatch: () -> Unit, onSkip: () -> Unit, touc
         }
         watch()
     }
-    GemSheet(words.plural("intro_title", fills, fills), onSkip) {
+    // A surprise gift since 1.1.2 (ad-placements.md): a roll of the bonus wheel, not a count of fills.
+    GemSheet(words.text("intro_title_gift"), onSkip) {
         Text(
             if (timed) words.plural("intro_body", left, left) else words.text("intro_body_untimed"),
             style = GemType.body,

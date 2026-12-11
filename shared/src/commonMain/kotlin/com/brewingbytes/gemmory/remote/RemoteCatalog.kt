@@ -3,6 +3,7 @@ package com.brewingbytes.gemmory.remote
 import com.brewingbytes.gemmory.converter.AspectRatio
 import com.brewingbytes.gemmory.converter.CanvasSize
 import com.brewingbytes.gemmory.converter.GridSpec
+import com.brewingbytes.gemmory.policy.AdPlacement
 import com.brewingbytes.gemmory.policy.AdRules
 import com.brewingbytes.gemmory.save.Decoded
 import com.brewingbytes.gemmory.save.GridCodec
@@ -58,7 +59,8 @@ data class RemoteCollection(
  * an Android app below this versionCode must update before it plays, through Play's in-app update; null when none is
  * required. Apps before 1.0.10 ignore it like any unknown field. [classicAds] (ad-moments C1, eng E8): `"adRules":
  * "classic"` puts the interstitial rules back to the ones before ad-moments, the rollback without a release; absent or
- * any other value means the new rules. Older apps ignore it.
+ * any other value means the new rules. Older apps ignore it. [adsOff] (1.1.2, ad-placements.md): `"adsOff": ["halfway",
+ * "canvas_open", "banner"]` turns those placements off without a release; unknown values are ignored.
  */
 data class RemoteCatalog(
     val issuedAt: Long,
@@ -66,9 +68,13 @@ data class RemoteCatalog(
     val collections: List<RemoteCollection> = emptyList(),
     val minAndroidVersionCode: Int? = null,
     val classicAds: Boolean = false,
+    val adsOff: Set<AdPlacement> = emptySet(),
 ) {
     /** The interstitial rules this catalog asks for. */
     val adRules: AdRules get() = if (classicAds) AdRules.CLASSIC else AdRules.NEW
+
+    /** [placement] may run: not listed in `adsOff`, and the rules aren't rolled back to classic. */
+    fun placementOn(placement: AdPlacement): Boolean = !classicAds && placement !in adsOff
 }
 
 /** Why a catalog was refused. Every refusal keeps the cached catalog as it is. */
@@ -268,7 +274,10 @@ object RemoteCatalogs {
         // like one with any other key this app doesn't know, whatever the key holds.
         val minAndroid = root.long("minAndroidVersionCode")?.takeIf { it in 1..Int.MAX_VALUE }?.toInt()
         val classicAds = root.string("adRules") == ADS_CLASSIC
-        return CatalogCheck.Ok(RemoteCatalog(issuedAt, pictures, collections, minAndroid, classicAds))
+        // A list of placement names; anything else (or an unknown name) is ignored, never refused.
+        val adsOff = (root.fields["adsOff"] as? Json.Arr)?.items.orEmpty()
+            .mapNotNull { (it as? Json.Str)?.value?.let(AdPlacement::of) }.toSet()
+        return CatalogCheck.Ok(RemoteCatalog(issuedAt, pictures, collections, minAndroid, classicAds, adsOff))
     }
 
     /** A downloaded grid against its catalog entry: SHA-256, then the GMRY file, then its CRC, then its shape. */

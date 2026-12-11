@@ -7,8 +7,9 @@ import kotlin.test.assertTrue
 
 class SpotRulesTest {
     @Test
-    fun theBonusWaitsForTheSecondFreshFinish() {
-        assertFalse(SpotRules.bonusAllowed(fresh = true, finishes = 1, claimed = false, vip = false, adsOn = true), "first finish stays clean (D8)")
+    fun theBonusFromTheFirstFreshFinish() {
+        assertFalse(SpotRules.bonusAllowed(fresh = true, finishes = 0, claimed = false, vip = false, adsOn = true), "no finish counted")
+        assertTrue(SpotRules.bonusAllowed(fresh = true, finishes = 1, claimed = false, vip = false, adsOn = true), "from the first finish (2026-12-10)")
         assertTrue(SpotRules.bonusAllowed(fresh = true, finishes = 2, claimed = false, vip = false, adsOn = true))
         assertFalse(SpotRules.bonusAllowed(fresh = false, finishes = 5, claimed = false, vip = false, adsOn = true), "a reopened still")
         assertFalse(SpotRules.bonusAllowed(fresh = true, finishes = 5, claimed = true, vip = false, adsOn = true), "once per canvas")

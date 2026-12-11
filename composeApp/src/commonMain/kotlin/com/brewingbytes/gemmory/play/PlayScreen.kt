@@ -118,6 +118,9 @@ import com.brewingbytes.gemmory.game.TapOutcome
 import com.brewingbytes.gemmory.policy.CanvasLeave
 import com.brewingbytes.gemmory.render.CanvasRenderer as SharedCanvasRenderer
 import com.brewingbytes.gemmory.share.shareAnchor
+import com.brewingbytes.gemmory.ads.AdBreak
+import com.brewingbytes.gemmory.ads.HalfwayBreakSheet
+import com.brewingbytes.gemmory.policy.HalfwayBreak
 import com.brewingbytes.gemmory.storage.CanvasRef
 import com.brewingbytes.gemmory.telemetry.CanvasEntry
 import com.brewingbytes.gemmory.timelapse.ProgressShare
@@ -152,6 +155,9 @@ import kotlinx.coroutines.launch
  *
  * [onLeft]: called on Back, before the session closes, with what the canvas knew (ad-moments eng E4); the shell decides
  * whether that leave may show an ad. Not called when the canvas finishes.
+ *
+ * [adBreak] (1.1.2, ad-placements.md): the gem that takes the sheet across 50% asks it, or across 75% when 50% showed
+ * nothing; when it's due, the break card opens and its Continue plays the ad. One break per visit. Null: no breaks.
  */
 @Composable
 fun PlayScreen(
@@ -162,6 +168,7 @@ fun PlayScreen(
     entry: CanvasEntry = CanvasEntry.GALLERY,
     platformBack: Boolean = true,
     onLeft: (CanvasLeave) -> Unit = {},
+    adBreak: AdBreak? = null,
 ) {
     LaunchedEffect(ref) { vm.open(ref, entry) }
     LifecycleEventEffect(Lifecycle.Event.ON_START) { vm.onStart() }
@@ -230,6 +237,28 @@ fun PlayScreen(
                 val entitlements by graph.access.entitlements.collectAsStateWithLifecycle()
                 val inventory by graph.access.inventory.collectAsStateWithLifecycle()
                 LaunchedEffect(s, entitlements.vip, inventory.fills) { s.offerTools(entitlements.vip, inventory.fills) }
+                var breakOpen by remember(s) { mutableStateOf(false) }
+                if (adBreak != null) {
+                    LaunchedEffect(s) {
+                        var before = s.placedCount
+                        var asked = false
+                        snapshotFlow { s.placedCount }.collect { now ->
+                            val crossed = HalfwayBreak.crossed(before, now, s.cellCount)
+                            before = now
+                            if (crossed == null || asked || !adBreak.due(ref)) return@collect
+                            asked = true
+                            // A tool's batch (#20) finishes its sweep before the card rises.
+                            delay(s.cueDelayMs())
+                            breakOpen = true
+                        }
+                    }
+                }
+                if (breakOpen) {
+                    HalfwayBreakSheet(onContinue = {
+                        breakOpen = false
+                        adBreak?.play(ref)
+                    })
+                }
                 val peek = remember(s) { Peek(scope) }
                 // A mystery picture (T43, D23) keeps its title, Peek and Share progress hidden (not dimmed) until finished.
                 val hidden = s.hiddenAs != null

@@ -21,6 +21,15 @@ enum class AdMoment {
 
     /** Back from an unfinished canvas onto the gallery (ad-moments F2): a break, never during play. New rules only. */
     LEAVE_CANVAS,
+
+    /**
+     * The "Halfway there" break card's Continue (1.1.2, ad-placements.md): the gem that took a sheet to 50% (or 75%,
+     * when 50% showed nothing) opens a card first, so the ad never lands on a tap. New rules only.
+     */
+    HALFWAY,
+
+    /** Opening a canvas the player already started, from its gallery tile, the first such open of a session (1.1.2). */
+    OPEN_STARTED_CANVAS,
 }
 
 /**
@@ -28,6 +37,27 @@ enum class AdMoment {
  * ad-moments, chosen by the signed catalog's `"adRules": "classic"` to roll back without a release.
  */
 enum class AdRules { NEW, CLASSIC }
+
+/**
+ * The 1.1.2 ad placements (docs/designs/ad-placements.md), each of which the signed catalog's `"adsOff"` list can turn
+ * off without a release. [param] is the catalog value and the analytics `placement`. `adRules: classic` turns them all
+ * off too.
+ */
+enum class AdPlacement(val param: String) {
+    /** The interstitial after the "Halfway there" card at 50% of a sheet (retried at 75%). */
+    HALFWAY("halfway"),
+
+    /** The interstitial before a canvas the player already started, the first such open of a session. */
+    CANVAS_OPEN("canvas_open"),
+
+    /** The adaptive banner at the bottom of the gallery. */
+    BANNER("banner"),
+    ;
+
+    companion object {
+        fun of(param: String): AdPlacement? = entries.firstOrNull { it.param == param }
+    }
+}
 
 /**
  * What the canvas knew when the player left it with Back (eng E4): [placed] of [total] gems, [placedThisVisit] since it
@@ -184,10 +214,12 @@ class AdPolicy(
         // A canvas leave without its CanvasLeave can't be judged: treated as the wrong moment.
         val leave = ctx.leave.takeIf { ctx.moment == AdMoment.LEAVE_CANVAS }
         return when {
-            ctx.moment != AdMoment.LEAVE_FRESH_COMPLETION && ctx.moment != AdMoment.LEAVE_CANVAS -> AdBlock.WRONG_MOMENT
+            ctx.moment !in NEW_MOMENTS -> AdBlock.WRONG_MOMENT
             ctx.entitlements.adsRemoved -> AdBlock.ADS_REMOVED
             ctx.sharing -> AdBlock.SHARING
             ctx.bonusWatched -> AdBlock.BONUS_WATCHED
+            // The 1.1.2 placements wait for a second session, like the classic rules' first ad (ad-placements.md).
+            ctx.moment in PLACEMENT_MOMENTS && !s.firstSessionOver -> AdBlock.FIRST_SESSION
             ctx.moment == AdMoment.LEAVE_CANVAS && (leave == null || !leave.unfinished) -> AdBlock.WRONG_MOMENT
             leave != null && leave.placedThisVisit <= 0 -> AdBlock.NO_GEM
             leave != null && !leave.halfDone -> AdBlock.BELOW_HALF
@@ -240,6 +272,12 @@ class AdPolicy(
 
         /** The new rules' gap between two pop-up ads (ad-moments C5, founder D6: AdMob's repeated-interstitial rule). */
         const val NEW_MIN_GAP_MS = 3 * 60_000L
+
+        /** The moments the new rules allow at all. */
+        val NEW_MOMENTS = setOf(AdMoment.LEAVE_FRESH_COMPLETION, AdMoment.LEAVE_CANVAS, AdMoment.HALFWAY, AdMoment.OPEN_STARTED_CANVAS)
+
+        /** The 1.1.2 placements' moments (ad-placements.md), each behind the catalog's `adsOff`. */
+        val PLACEMENT_MOMENTS = setOf(AdMoment.HALFWAY, AdMoment.OPEN_STARTED_CANVAS)
     }
 }
 

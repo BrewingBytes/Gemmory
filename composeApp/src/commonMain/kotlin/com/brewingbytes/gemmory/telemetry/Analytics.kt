@@ -222,16 +222,21 @@ data class AnalyticsEvent(val name: String, val params: Map<String, Any> = empty
         private fun moment(moment: AdMoment, rules: AdRules): Map<String, Any> =
             mapOf(MOMENT to momentParam(moment), RULES to rules.name.lowercase())
 
-        /** `moment`'s value: the two moments a pop-up ad may follow, else `other`. */
+        /** `moment`'s value: the moments a pop-up ad may follow (1.1.2 adds `halfway` and `canvas_open`), else `other`. */
         fun momentParam(moment: AdMoment): String = when (moment) {
             AdMoment.LEAVE_FRESH_COMPLETION -> "fresh_completion"
             AdMoment.LEAVE_CANVAS -> "leave_canvas"
+            AdMoment.HALFWAY -> "halfway"
+            AdMoment.OPEN_STARTED_CANVAS -> "canvas_open"
             else -> "other"
         }
 
         /** Today's interstitial showed (the fallback when no rewarded interstitial is loaded, 1.0.7). */
         fun interstitialShown(moment: AdMoment, rules: AdRules) =
             AnalyticsEvent("interstitial_shown", mapOf(PLACEMENT to "interstitial") + moment(moment, rules))
+
+        /** The gallery banner loaded and showed (1.1.2), once per gallery visit: impressions are in AdMob. */
+        fun bannerShown() = AnalyticsEvent("banner_shown", mapOf(PLACEMENT to "banner"))
 
         /** The rewarded interstitial's intro showed (1.0.7). Under the new rules a skip counts for that exit only (C3). */
         fun rewardedIntroShown(moment: AdMoment, rules: AdRules) =

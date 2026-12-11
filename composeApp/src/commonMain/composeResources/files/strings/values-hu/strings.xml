@@ -719,15 +719,16 @@
     <string name="gift_watch">Nézz meg egy videót a pörgetéshez</string>
     <string name="gift_not_now">Most nem</string>
     <string name="gift_row_body">Nézz meg egy rövid videót, és pörgesd meg a mai kereket.</string>
-    <plurals name="intro_title">
-        <item quantity="one">Egy rövid videó %1$d kitöltésért</item>
-        <item quantity="other">Egy rövid videó %1$d kitöltésért</item>
-    </plurals>
     <plurals name="intro_body">
         <item quantity="one">%1$d másodperc múlva indul. Hagyd ki, ha nem kéred.</item>
         <item quantity="other">%1$d másodperc múlva indul. Hagyd ki, ha nem kéred.</item>
     </plurals>
     <string name="intro_body_untimed">Akkor indul, amikor a Megnézem gombra koppintasz. Hagyd ki, ha nem kéred.</string>
+    <string name="bonus_watch_gift">Videó megnézése: meglepetés ajándék</string>
+    <string name="intro_title_gift">Egy rövid videó egy meglepetés ajándékért</string>
+    <string name="halfway_title">Egy rövid szünet</string>
+    <string name="halfway_body">Szép munka. Most egy reklám jön, utána folytathatod a köveket.</string>
+    <string name="halfway_continue">Tovább</string>
     <string name="intro_skip">Kihagyom</string>
     <string name="intro_watch">Megnézem</string>
     <!-- 1.0.9 "Don't want ads?" sheet (ads-reminder.md, design DR5-DR7). -->

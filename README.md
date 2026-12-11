@@ -302,6 +302,16 @@ The signed catalog can carry `"adRules": "classic"`: phones go back to the pop-u
 
 Re-signs the catalog (same signing key as above); commit `pictures/v1/` and open a PR. Later publishes, titles, withdraws and the minimum version keep it. Phones switch at their next daily catalog check (a gallery visit with the check due), and offline phones keep the last verified value.
 
+### Ad placements switch
+
+The 1.1.2 placements (docs/designs/ad-placements.md) each have a kill switch in the signed catalog: `"adsOff"` lists the ones phones must not run.
+
+```sh
+./gradlew :shared:setAdsOff -PadsOff=halfway,canvas_open,banner   # any of the three; -PadsOff=none removes the list
+```
+
+Re-signs the catalog like `setAdRules`; commit `pictures/v1/` and open a PR. Every other writer keeps the list, and `"adRules": "classic"` turns all three off too.
+
 ### Publishing a batch of pictures
 
 A drop every date is about 31 pictures a month (T44, #85), so they're made six at a time and published in one signed batch.

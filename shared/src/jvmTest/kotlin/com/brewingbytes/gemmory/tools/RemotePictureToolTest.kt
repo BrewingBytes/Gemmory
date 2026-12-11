@@ -1,6 +1,7 @@
 package com.brewingbytes.gemmory.tools
 
 import com.brewingbytes.gemmory.converter.ColorChoice
+import com.brewingbytes.gemmory.policy.AdPlacement
 import com.brewingbytes.gemmory.policy.AdRules
 import com.brewingbytes.gemmory.remote.CatalogCheck
 import com.brewingbytes.gemmory.remote.CryptoAgainstJdkTest
@@ -377,6 +378,24 @@ class RemotePictureToolTest {
         assertEquals(AdRules.NEW, rules())
         assertEquals(33, assertIs<CatalogCheck.Ok>(check()).catalog.minAndroidVersionCode, "the switch keeps the minimum")
         assertFalse("adRules" in File(dir, "catalog.json").readText())
+    }
+
+    /** 1.1.2 (ad-placements.md): setAdsOff writes the list; every other writer keeps it; an empty set removes it. */
+    @Test
+    fun theAdsOffSwitchIsSetKeptAndCleared() {
+        RemotePictureTool.publish(request("night-one"))
+        val off = { assertIs<CatalogCheck.Ok>(check()).catalog.adsOff }
+        RemotePictureTool.setAdsOff(dir, setOf(AdPlacement.BANNER, AdPlacement.HALFWAY), 1_792_000_100, keyFile(pair), setOf("starter"), trusted)
+        assertEquals(setOf(AdPlacement.HALFWAY, AdPlacement.BANNER), off())
+        RemotePictureTool.publish(request("night-two", now = 1_792_000_200))
+        RemotePictureTool.setTitles(dir, mapOf("night-one" to mapOf("de" to "Nacht")), 1_792_000_300, keyFile(pair), setOf("starter"), trusted)
+        RemotePictureTool.withdraw(dir, "night-two", 1_792_000_400, keyFile(pair), setOf("starter"), trusted)
+        RemotePictureTool.setMinAndroidVersion(dir, 33, 1_792_000_500, keyFile(pair), setOf("starter"), trusted)
+        RemotePictureTool.setAdRules(dir, false, 1_792_000_550, keyFile(pair), setOf("starter"), trusted)
+        assertEquals(setOf(AdPlacement.HALFWAY, AdPlacement.BANNER), off(), "publish, titles, withdraw, minimum and adRules keep it")
+        RemotePictureTool.setAdsOff(dir, emptySet(), 1_792_000_600, keyFile(pair), setOf("starter"), trusted)
+        assertEquals(emptySet(), off())
+        assertFalse("adsOff" in File(dir, "catalog.json").readText())
     }
 
     @Test

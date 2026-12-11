@@ -246,8 +246,9 @@ switch).
 | Question | Event | Params |
 |---|---|---|
 | Where players leave a canvas | `canvas_left` | `source`, `size`, `progress` = `0` \| `1_24` \| `25_49` \| `50_74` \| `75_99` (every Back from an unfinished canvas: swipe-away and process death aren't seen) |
-| A pop-up ad showed | `interstitial_shown`; for the intro `rewarded_offer_seen` → `rewarded_offered` → `rewarded_watched` (placement `rewarded_interstitial`) | `moment` = `fresh_completion` \| `leave_canvas`, `rules` = `new` \| `classic` |
-| A moment passed without one | `interstitial_blocked` | `moment`, `rules`, `rule` = the policy's reason (`too_soon`, `after_rewarded`, `no_gem`, `below_half`, `sharing`, `bonus_watched`, `ads_removed`; classic adds `first_session`, `before_second_finish`, `daily_cap`), the return's other interruption (`reminder_ask`, `review`, `collection_reward`), `not_loaded` (allowed, nothing loaded: no fill, or the preload never ran), or `cancelled` (allowed, then a purchase or another screen came first). The interruption reasons only when the rules would have allowed the ad |
+| A pop-up ad showed | `interstitial_shown`; for the intro `rewarded_offer_seen` → `rewarded_offered` → `rewarded_watched` (placement `rewarded_interstitial`) | `moment` = `fresh_completion` \| `leave_canvas` \| `halfway` \| `canvas_open` (the last two from 1.1.2, ad-placements.md), `rules` = `new` \| `classic` |
+| The gallery banner loaded (1.1.2) | `banner_shown` (placement `banner`), once per gallery visit; its revenue is in AdMob by unit (`gallery_banner`) | — |
+| A moment passed without one | `interstitial_blocked` | `moment`, `rules`, `rule` = the policy's reason (`too_soon`, `after_rewarded`, `no_gem`, `below_half`, `sharing`, `bonus_watched`, `ads_removed`; `halfway` and `canvas_open` add `first_session`; classic adds `first_session`, `before_second_finish`, `daily_cap`), the return's other interruption (`reminder_ask`, `review`, `collection_reward`), `not_loaded` (allowed, nothing loaded: no fill, or the preload never ran), or `cancelled` (allowed, then a purchase or another screen came first). The interruption reasons only when the rules would have allowed the ad |
 
 **Register** `moment`, `rule`, `rules` and `progress` as event-scoped custom dimensions in GA4 on the release day;
 nothing filters on them before that.

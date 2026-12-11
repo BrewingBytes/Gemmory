@@ -811,12 +811,6 @@
     <string name="gift_watch">Obejrzyj film, aby zakręcić</string>
     <string name="gift_not_now">Nie teraz</string>
     <string name="gift_row_body">Obejrzyj krótki film i zakręć dzisiejszym kołem.</string>
-    <plurals name="intro_title">
-        <item quantity="one">Krótki film za %1$d wypełnienie</item>
-        <item quantity="few">Krótki film za %1$d wypełnienia</item>
-        <item quantity="many">Krótki film za %1$d wypełnień</item>
-        <item quantity="other">Krótki film za %1$d wypełnienia</item>
-    </plurals>
     <plurals name="intro_body">
         <item quantity="one">Zacznie się za %1$d sekundę. Pomiń, jeśli wolisz.</item>
         <item quantity="few">Zacznie się za %1$d sekundy. Pomiń, jeśli wolisz.</item>
@@ -824,6 +818,11 @@
         <item quantity="other">Zacznie się za %1$d sekundy. Pomiń, jeśli wolisz.</item>
     </plurals>
     <string name="intro_body_untimed">Zacznie się, gdy dotkniesz Obejrzyj teraz. Pomiń, jeśli wolisz.</string>
+    <string name="bonus_watch_gift">Obejrzyj film: prezent niespodzianka</string>
+    <string name="intro_title_gift">Krótki film za prezent niespodziankę</string>
+    <string name="halfway_title">Krótka przerwa</string>
+    <string name="halfway_body">Dobra robota. Teraz reklama, a potem wracasz do kryształków.</string>
+    <string name="halfway_continue">Dalej</string>
     <string name="intro_skip">Pomiń</string>
     <string name="intro_watch">Obejrzyj teraz</string>
     <!-- 1.0.9 "Don't want ads?" sheet (ads-reminder.md, design DR5-DR7). -->

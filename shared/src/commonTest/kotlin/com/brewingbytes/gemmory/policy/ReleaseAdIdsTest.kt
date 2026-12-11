@@ -53,13 +53,14 @@ class ReleaseAdIdsTest {
     @Test
     fun theSpotUnitsAreCheckedToo() {
         val unit = "ca-app-pub-5739296020070844/6700966568"
-        assertEquals(emptyList(), ReleaseAdIds.spotProblems(listOf(unit, unit, unit, unit)))
+        assertEquals(emptyList(), ReleaseAdIds.spotProblems(List(ReleaseAdIds.SPOT_UNITS.size) { unit }))
         assertEquals(
             listOf(
                 "gemmory.admob.giftUnit is missing",
                 "gemmory.admob.rewardedInterstitialUnit is Google's test publisher (ca-app-pub-3940256099942544/5354046379): it only serves test ads",
             ),
-            ReleaseAdIds.spotProblems(listOf(unit, "", unit, "ca-app-pub-3940256099942544/5354046379")),
+            ReleaseAdIds.spotProblems(listOf(unit, "", unit, "ca-app-pub-3940256099942544/5354046379", unit, unit, unit)),
         )
+        assertEquals(listOf("gemmory.admob.galleryBannerUnit is missing"), ReleaseAdIds.spotProblems(List(6) { unit }), "1.1.2's three too")
     }
 }

@@ -15,6 +15,9 @@ import com.brewingbytes.gemmory.policy.AdMoment
 import com.brewingbytes.gemmory.policy.CanvasLeave
 import com.brewingbytes.gemmory.policy.Inventory
 import com.brewingbytes.gemmory.ads.ReturnAd
+import com.brewingbytes.gemmory.ads.AdBreak
+import com.brewingbytes.gemmory.ads.GalleryBanner
+import com.brewingbytes.gemmory.policy.AdPlacement
 import com.brewingbytes.gemmory.ads.RewardedIntroSheet
 import com.brewingbytes.gemmory.gallery.result
 import com.brewingbytes.gemmory.app.LocalAppGraph
@@ -99,6 +102,7 @@ import com.brewingbytes.gemmory.settings.SettingsScreen
 import com.brewingbytes.gemmory.ui.GemmoryTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import android.media.AudioManager
@@ -328,6 +332,27 @@ class MainActivity : ComponentActivity() {
         var leaveChecking by remember { mutableStateOf(false) }
         // The pop-up ad may still show (E9): this Activity is resumed and the gallery is on top.
         val galleryOnTop = { stack.top == Route.Gallery && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) }
+        // 1.1.2 (ad-placements.md): the halfway break, its ad played in the app scope like the intro's.
+        val adBreak = remember {
+            object : AdBreak {
+                override suspend fun due(ref: CanvasRef) = app.interstitials.halfwayDue(ref)
+
+                override fun play(ref: CanvasRef) {
+                    val canvasOnTop = { (stack.top as? Route.Canvas)?.ref == ref && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) }
+                    app.appScope.launch { app.interstitials.playHalfway(this@MainActivity, ref, canvasOnTop) }
+                }
+            }
+        }
+        // The gallery banner (1.1.2): Free players, while the catalog leaves it on.
+        var bannerOn by remember { mutableStateOf(false) }
+        LaunchedEffect(top == Route.Gallery, entitlements.adsRemoved) {
+            bannerOn = false
+            if (top != Route.Gallery || !app.monetization.placementOn(AdPlacement.BANNER)) return@LaunchedEffect
+            // Only once consent allows ads and the SDK is up (a cold start's first gallery comes before that).
+            app.ads.start()
+            withTimeoutOrNull(BANNER_WAIT_MS) { while (!app.ads.canRequestAds()) delay(500) }
+            bannerOn = app.ads.canRequestAds()
+        }
         // Done (or back) on a fresh completion (#101): the new streak day's celebration takes its place, once the
         // finish's day is resolved (bounded); otherwise the gallery as before.
         val leaveCompletion: (Route.Completion) -> Unit = { route ->
@@ -480,6 +505,12 @@ class MainActivity : ComponentActivity() {
             }
             // The next leave's pop-up ads load on the gallery, never during play (E6); a no-op under the classic rules.
             if (top == Route.Gallery) app.interstitials.onGallery()
+            // The gallery's own videos (a locked picture, fills) load here too, so a tap plays at once (1.1.2: about 1
+            // tap in 5 got nothing when the load started on the tap). Never during play; no consent form here.
+            if (top == Route.Gallery && app.monetization.adsOn && !app.monetization.entitlements.value.vip) {
+                app.ads.start()
+                app.ads.preloadRewarded()
+            }
         }
         // The shared picture landing (T50): the gallery is in view once its tiles have loaded and consent has settled
         // (the EEA form shows over it), and only then may a share link's picture open over it.
@@ -618,7 +649,16 @@ class MainActivity : ComponentActivity() {
                     unlocked = unlocked,
                     entitlements = entitlements,
                     onNewFromPhoto = pickPhoto,
-                    onOpen = { tile, entry -> scope.launch { stack.openTile(tile.ref, entry, app.store::isFinished) } },
+                    onOpen = { tile, entry ->
+                        scope.launch {
+                            // 1.1.2 (ad-placements.md): a started, unfinished picture opened from its tile may show the
+                            // canvas-open ad first, once a session; the canvas opens when the ad is gone.
+                            if (tile.started && !tile.done && entry == CanvasEntry.GALLERY) {
+                                app.interstitials.beforeStartedCanvas(this@MainActivity, tile.ref, galleryOnTop)
+                            }
+                            stack.openTile(tile.ref, entry, app.store::isFinished)
+                        }
+                    },
                     onLocked = { tile -> rewarded.open(RewardTarget.Picture(tile.ref.id), this@MainActivity) },
                     onSettings = { stack.push(Route.Settings) },
                     onStreak = { source -> stack.openStreak(source) },
@@ -646,10 +686,10 @@ class MainActivity : ComponentActivity() {
                     // Today's gift popup (1.0.7, DR-D8) never takes a fresh finish's return, nor lands over the shell's
                     // own sheets or a reminder or widget tap about to open something.
                     giftPopupBlocked = finishReturn || leaveAdReturn || leaveChecking || sheetUp || reminderTap != null || widgetTap || landing != null,
+                    banner = { if (bannerOn) GalleryBanner(app.ads) { app.analytics.log(AnalyticsEvent.bannerShown()) } },
                 )
                 if (intro) {
                     RewardedIntroSheet(
-                        fills = Inventory.FILLS_PER_BONUS,
                         onWatch = {
                             intro = false
                             // The reward is granted in the app's scope, so a recreated Activity can't drop it (review); its
@@ -737,6 +777,7 @@ class MainActivity : ComponentActivity() {
             is Route.Canvas -> PlayScreen(
                 ref = top.ref,
                 entry = top.entry,
+                adBreak = adBreak,
                 onBack = { stack.pop() },
                 onLeft = {
                     app.interstitials.canvasLeft(top.ref, it)
@@ -898,3 +939,6 @@ private const val SETTLE_MS = 1_000L
 
 /** A celebration missed by a cold start still shows in full this soon after the finish (G9). */
 private const val LATE_CELEBRATION_MS = 30 * 60 * 1_000L
+
+/** How long the gallery waits for the ad SDK before giving up on the banner for that visit (1.1.2). */
+private const val BANNER_WAIT_MS = 30_000L

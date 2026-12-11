@@ -2,6 +2,7 @@ package com.brewingbytes.gemmory.remote
 
 import com.brewingbytes.gemmory.converter.AspectRatio
 import com.brewingbytes.gemmory.converter.CanvasSize
+import com.brewingbytes.gemmory.policy.AdPlacement
 import com.brewingbytes.gemmory.policy.AdRules
 import com.brewingbytes.gemmory.remote.RemoteFixtures.KEY
 import com.brewingbytes.gemmory.remote.RemoteFixtures.catalogJson
@@ -11,6 +12,7 @@ import com.brewingbytes.gemmory.remote.RemoteFixtures.sign
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
@@ -59,6 +61,24 @@ class RemoteCatalogTest {
         assertEquals(AdRules.CLASSIC, with("\"classic\"").adRules)
         assertEquals(pictures, with("\"classic\"").pictures)
         for (other in listOf("\"new\"", "\"CLASSIC\"", "1", "true", "null", "{}")) assertEquals(AdRules.NEW, with(other).adRules, other)
+    }
+
+    /** 1.1.2 (ad-placements.md): `"adsOff"` lists placements to turn off; junk is ignored, and classic turns them all off. */
+    @Test
+    fun theAdsOffListIsReadAndJunkIsIgnored() {
+        fun with(field: String): RemoteCatalog {
+            val bytes = catalogJson(pictures).decodeToString().replaceFirst("\"pictures\":", "$field,\n  \"pictures\":").encodeToByteArray()
+            return assertIs<CatalogCheck.Ok>(check(bytes)).catalog
+        }
+        val none = assertIs<CatalogCheck.Ok>(check(catalogJson(pictures))).catalog
+        assertTrue(AdPlacement.entries.all { none.placementOn(it) })
+        val off = with("\"adsOff\": [\"halfway\", \"banner\", \"nope\", 3]")
+        assertEquals(setOf(AdPlacement.HALFWAY, AdPlacement.BANNER), off.adsOff)
+        assertFalse(off.placementOn(AdPlacement.HALFWAY))
+        assertTrue(off.placementOn(AdPlacement.CANVAS_OPEN))
+        for (junk in listOf("\"halfway\"", "1", "null", "{}")) assertEquals(emptySet(), with("\"adsOff\": $junk").adsOff, junk)
+        val classic = with("\"adRules\": \"classic\"")
+        assertTrue(AdPlacement.entries.none { classic.placementOn(it) }, "classic turns every new placement off")
     }
 
     @Test
