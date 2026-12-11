@@ -1,9 +1,12 @@
 #!/usr/bin/env bash
-# Posts the `ios-gate` commit status on a PR's head commit (T60, eng D25). `ios-gate` is the required check on main,
-# not the macOS jobs themselves, so a PR labelled `android-hotfix` can merge on ci.yml alone while the iOS jobs still
-# run and report (premise 2: iOS never blocks Android).
+# Posts the `ios-gate` commit status on a PR's head commit or its merge-queue commit (T60, eng D25). `ios-gate` is the
+# required check on main, not the macOS jobs themselves, so a PR labelled `android-hotfix` can merge on ci.yml alone
+# while the iOS jobs still run and report (premise 2: iOS never blocks Android).
 #
-#   ios-gate.sh <pr number> <head sha> [<ios job result> <ios-kotlin job result>]
+#   ios-gate.sh <pr number | merge-queue head ref> <head sha> [<ios job result> <ios-kotlin job result>]
+#
+# In the merge queue the commit is the queue's, and the PR (for its label) is the one named in the queue's branch,
+# refs/heads/gh-readonly-queue/<base>/pr-<n>-<sha>: the last PR of the group.
 #
 # With the label: success at once. Without it, each of the two jobs (`ios`, `ios-kotlin`) has a verdict: its result
 # when given, or else its latest check run on the commit (pending while it runs). Both green is success, either red is
@@ -18,6 +21,14 @@ set -euo pipefail
 
 pr=$1
 sha=$2
+if [[ ! "$pr" =~ ^[0-9]+$ ]]; then
+  if [[ "$pr" =~ (^|/)gh-readonly-queue/.+/pr-([0-9]+)- ]]; then
+    pr=${BASH_REMATCH[2]}
+  else
+    echo "::error::'$pr' is neither a PR number nor a merge-queue branch (gh-readonly-queue/<base>/pr-<n>-<sha>)" >&2
+    exit 1
+  fi
+fi
 repo=$GITHUB_REPOSITORY
 run_url="${GITHUB_SERVER_URL}/${repo}/actions/runs/${GITHUB_RUN_ID}"
 
