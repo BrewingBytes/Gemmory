@@ -5,8 +5,9 @@
 #    pinned simulator. `ios` then passes only when every device that ran did, and merges their screenshots for PR bodies
 #    (`ios-screenshots`).
 #  - the `ios-gate` commit status, the required check on main (eng D25): it follows both jobs, except on a PR
-#    labelled `android-hotfix`, where it passes at once and the jobs still run and report
-#    (.github/scripts/ios-gate.sh). No job is named `ios-gate`: a green job of that name would satisfy the check.
+#    labelled `android-hotfix`, where it passes at once (on the PR and on its merge-queue commit) and the jobs still run
+#    and report (.github/scripts/ios-gate.sh). No job is named `ios-gate`: a green job of that name would satisfy the
+#    check.
 #  - `testflight`: an `ios-v<marketing>+<build>` tag (e.g. `ios-v0.1.0+1`) archives, signs and uploads to TestFlight,
 #    then sends the dSYMs to Crashlytics (the iOS Firebase app since T65 Stage 2). `v*` tags stay Android (testlab.yml).
 # Pins: the macos-26 image's Xcode 26.6 and its iOS 26.5 simulators. Moving either is its own PR (workflow.md → iOS).
@@ -267,11 +268,13 @@ jobs:
             exit 1
           fi
 
-  # The gate when a PR opens or moves, and when `android-hotfix` is added or removed: pending until the `ios` job
-  # finishes, or success at once with the label.
+  # The gate when a PR opens or moves, when `android-hotfix` is added or removed, and when a PR's commit enters the merge
+  # queue: pending until the `ios` job finishes, or success at once with the label. Without the queue run, a labelled
+  # PR's queue commit waited for the macOS jobs, and a status posted by hand doesn't count: main wants ios-gate from
+  # GitHub Actions.
   gate:
     name: gate status
-    if: ${{ github.event_name == 'pull_request' && ((github.event.action != 'labeled' && github.event.action != 'unlabeled') || github.event.label.name == 'android-hotfix') }}
+    if: ${{ github.event_name == 'merge_group' || (github.event_name == 'pull_request' && ((github.event.action != 'labeled' && github.event.action != 'unlabeled') || github.event.label.name == 'android-hotfix')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -281,15 +284,19 @@ jobs:
       statuses: write
     steps:
       - uses: actions/checkout@v5
+      # A PR's number, or in the merge queue the queue's branch, which names the PR (ios-gate.sh).
       - name: Post ios-gate
         env:
           GH_TOKEN: ${{ github.token }}
-        run: .github/scripts/ios-gate.sh "${{ github.event.pull_request.number }}" "${{ github.event.pull_request.head.sha }}"
+          PR: ${{ github.event.pull_request.number || github.event.merge_group.head_ref }}
+          SHA: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha }}
+        run: .github/scripts/ios-gate.sh "$PR" "$SHA"
 
-  # The gate once both macOS jobs have a result (also after a re-run).
+  # The gate once both macOS jobs have a result (also after a re-run). It also waits for `gate`, which posts on the same
+  # commit: otherwise a slow `gate` could post `pending` over this job's verdict and stall the merge queue.
   gate-result:
     name: gate status after build
-    needs: [ios, ios-kotlin]
+    needs: [ios, ios-kotlin, gate]
     if: ${{ always() && (github.event_name == 'pull_request' || github.event_name == 'merge_group') && needs.ios.result != 'skipped' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -300,21 +307,13 @@ jobs:
       statuses: write
     steps:
       - uses: actions/checkout@v5
+      # A PR's number, or in the merge queue the queue's branch, which names the PR (ios-gate.sh).
       - name: Post ios-gate
         env:
           GH_TOKEN: ${{ github.token }}
-        # In the merge queue the commit is the queue's, and the PR (for its android-hotfix label) is the one named in the
-        # queue's branch, gh-readonly-queue/main/pr-<n>-<sha>: the last PR of the group.
-        run: |
-          if [ "${{ github.event_name }}" = merge_group ]; then
-            ref="${{ github.event.merge_group.head_ref }}"
-            pr=${ref##*/pr-}; pr=${pr%%-*}
-            sha="${{ github.event.merge_group.head_sha }}"
-          else
-            pr="${{ github.event.pull_request.number }}"
-            sha="${{ github.event.pull_request.head.sha }}"
-          fi
-          .github/scripts/ios-gate.sh "$pr" "$sha" "${{ needs.ios.result }}" "${{ needs.ios-kotlin.result }}"
+          PR: ${{ github.event.pull_request.number || github.event.merge_group.head_ref }}
+          SHA: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha }}
+        run: .github/scripts/ios-gate.sh "$PR" "$SHA" "${{ needs.ios.result }}" "${{ needs.ios-kotlin.result }}"
 
   testflight:
     name: testflight
