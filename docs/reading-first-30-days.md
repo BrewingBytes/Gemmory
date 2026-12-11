@@ -264,3 +264,63 @@ rewarded-interstitial impressions, ad revenue per daily active player, D1 retent
   are 10x or more and ad revenue per daily active player is up 50% or more.
 - Read the intro's skips (`rewarded_offer_seen` without `rewarded_offered`) apart from its videos, and split by
   country: one country's mix can move revenue alone. Under 100 players in either window, call it inconclusive.
+
+## Ad placements (1.1.2, ad-placements.md)
+
+1.1.2 adds three pop-up and banner placements, each behind the signed catalog's `adsOff` switch: the halfway break
+(`halfway`), the interstitial before reopening a started canvas (`canvas_open`) and the gallery banner (`banner`). It
+also changes three existing things with no switch: the plain interstitial comes first after a fresh finish (F1), the
+completion bonus starts at the 1st finish (F2), and the bonus and intro videos pay a surprise gift (#4).
+
+**When:** 2026-12-25. 1.1.2 went live for all of production on 2026-12-11, and the read needs 14 full days after it.
+
+**Three windows:**
+
+| Window | Days | What it is |
+|---|---|---|
+| A, the C4 baseline | 2026-11-22 to 2026-12-05 | Before 1.1.1 (ad moments). The figures go into the Ad moments section above; it was never written. |
+| B, before 1.1.2 | 2026-12-06 to 2026-12-10 (5 days) | 1.1.1's rules. 1.1.1 was live for only 5 days before 1.1.2, so B is short: compare rates per player, not totals. |
+| C, after 1.1.2 | 2026-12-11 to 2026-12-24 | 1.1.2 |
+
+B against C judges 1.1.2 alone, but B's 5 days make it a weak read: under 100 players in B, skip it. A against C shows
+the two ad releases together. It also stands in for ad moments' own C4 read, which was due around 2026-12-20: 1.1.2
+shipped before 1.1.1 had 14 days alone, so that read can no longer be made by itself.
+
+For each window, write down the C4 figures: AdMob interstitial plus rewarded-interstitial impressions, ad revenue per
+daily active player, D1 retention, `canvas_finished` per player and `app_remove` per new player. Add the per-unit
+lines below for B and C.
+
+**Per placement:**
+
+| Placement | Shown | Didn't show | Money (AdMob, by unit) |
+|---|---|---|---|
+| Halfway break | `interstitial_shown` with `moment` = `halfway` | `interstitial_blocked` with `moment` = `halfway`, by `rule` | `halfway`: impressions, eCPM, match rate, show rate |
+| Canvas-open | `interstitial_shown` with `moment` = `canvas_open` | `interstitial_blocked` with `moment` = `canvas_open`, by `rule` | `canvas_open`: the same |
+| Gallery banner | `banner_shown`, per daily active player | (no event) | `gallery_banner`: impressions, eCPM, match rate, Unity's share |
+| F1, interstitial after a finish | `interstitial_shown` with `moment` = `fresh_completion` | `interstitial_blocked` with `moment` = `fresh_completion` | the plain interstitial unit (2 shown out of 269 requests in the 30 days to 2026-12-10) |
+| #1 and #4, rewarded videos | `rewarded_watched` per daily active player, by `placement` | `rewarded_offered` without `rewarded_watched` | the rewarded units (`completion_bonus`, `daily_chest`, `double_wheel` and the first rewarded unit) |
+
+Also compare `canvas_left` with `progress` = `50_74` and `75_99` in B and C: more players leaving a half-done canvas in
+C points at the halfway break.
+
+**Switch off a placement** (C against B, the C4 thresholds): if D1 retention falls more than 4 points, finishes per
+player fall more than 15%, or `app_remove` per new player rises more than 15%. Start with the halfway break, read
+another week, and only then switch off the next one:
+
+```sh
+./gradlew :shared:setAdsOff -PadsOff=halfway                    # the halfway break only
+./gradlew :shared:setAdsOff -PadsOff=halfway,canvas_open,banner # all three
+./gradlew :shared:setAdsOff -PadsOff=none                       # all three back on
+```
+
+Each re-signs the catalog; commit `pictures/v1/` and open a PR (README → Ad placements switch). Phones switch at their
+next daily catalog check. `setAdRules -PadRules=classic` (Ad moments, above) also switches all three off, and goes
+back to the rules from before ad moments too. F1, F2, #1 and #4 have no switch; they need a release to undo.
+
+**Worked:** 1.1.2 set no number of its own, so use C4's: ad revenue per daily active player up 50% or more in C
+against B, with no switch-off threshold crossed. Rewarded videos made 97% of the money before 1.1.2, so read their
+revenue apart from the new units: a gain from new units that came out of rewarded revenue is no gain.
+
+Consented GA4 is a lower bound (Before you read a number). Under 100 players in either window, call it inconclusive
+and write the counts. `moment`, `rule`, `rules` and `progress` must be registered as GA4 custom dimensions before any
+of these filters work, and registration doesn't apply to the past.
