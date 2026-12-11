@@ -272,18 +272,19 @@ rewarded-interstitial impressions, ad revenue per daily active player, D1 retent
 also changes three existing things with no switch: the plain interstitial comes first after a fresh finish (F1), the
 completion bonus starts at the 1st finish (F2), and the bonus and intro videos pay a surprise gift (#4).
 
-**When:** 14 days after Play Console shows 1.1.2 live for 100% of production. Write that date here when it does.
+**When:** 2026-12-25. 1.1.2 went live for all of production on 2026-12-11, and the read needs 14 full days after it.
 
-**Three windows, 14 days each:**
+**Three windows:**
 
 | Window | Days | What it is |
 |---|---|---|
 | A, the C4 baseline | 2026-11-22 to 2026-12-05 | Before 1.1.1 (ad moments). The figures go into the Ad moments section above; it was never written. |
-| B, before 1.1.2 | the 14 days before 1.1.2 is live | 1.1.1's rules |
-| C, after 1.1.2 | the 14 days from the day 1.1.2 is live | 1.1.2 |
+| B, before 1.1.2 | 2026-12-06 to 2026-12-10 (5 days) | 1.1.1's rules. 1.1.1 was live for only 5 days before 1.1.2, so B is short: compare rates per player, not totals. |
+| C, after 1.1.2 | 2026-12-11 to 2026-12-24 | 1.1.2 |
 
-B against C judges 1.1.2 alone. A against C shows the two ad releases together, and doubles as ad moments' C4 read,
-which falls due around 2026-12-20 inside window B.
+B against C judges 1.1.2 alone, but B's 5 days make it a weak read: under 100 players in B, skip it. A against C shows
+the two ad releases together. It also stands in for ad moments' own C4 read, which was due around 2026-12-20: 1.1.2
+shipped before 1.1.1 had 14 days alone, so that read can no longer be made by itself.
 
 For each window, write down the C4 figures: AdMob interstitial plus rewarded-interstitial impressions, ad revenue per
 daily active player, D1 retention, `canvas_finished` per player and `app_remove` per new player. Add the per-unit
