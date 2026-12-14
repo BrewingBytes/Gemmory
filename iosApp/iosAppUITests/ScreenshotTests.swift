@@ -132,6 +132,62 @@ final class ScreenshotTests: XCTestCase {
         shoot("11-share-back")
     }
 
+    /// "Where did you find Gemmory?" (T56, T65 PR 7) on a fresh install's first finish. `-first-run` counts the launch
+    /// as a fresh install's (with T56's consent as granted, as Android's tests do) and adds a one-color 8×6 photo canvas,
+    /// so taps across it finish it. The row shows under Done, the sheet lists the answers, and an answer leaves the
+    /// thanks line with the photo canvas it paid.
+    func testWhereFound() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-reset", "-skip-consent", "-first-run", "-AppleLanguages", "(en)"]
+        app.launch()
+
+        let myPhotos = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "My Photos")).firstMatch
+        XCTAssertTrue(myPhotos.waitForExistence(timeout: 30), "the gallery has no My Photos tab")
+        myPhotos.tap()
+        let tile = app.descendants(matching: .any)["tile-photo-first-run-red"]
+        XCTAssertTrue(tile.waitForExistence(timeout: 20), "My Photos didn't show the -first-run canvas")
+        tile.tap()
+        let canvas = app.descendants(matching: .any)["play-canvas"]
+        XCTAssertTrue(canvas.waitForExistence(timeout: 20), "the canvas didn't open")
+        settle()
+
+        // Every cell is the one color, so taps down the eight columns' centers (the 8×6 picture fills the width) finish
+        // it wherever it sits vertically. The taps go through the app, at the canvas's frame read once: the last gem
+        // takes the canvas away, so a tap through it would fail. Stop once it's gone, so no tap lands on the completion.
+        let row = app.descendants(matching: .any)["where-found-row"]
+        let fresh = app.descendants(matching: .any)["completion-fresh"]
+        let frame = canvas.frame
+        let origin = app.coordinate(withNormalizedOffset: .zero)
+        outer: for y in 1..<24 {
+            for x in 0..<8 {
+                if fresh.exists || !canvas.exists { break outer }
+                origin.withOffset(CGVector(dx: frame.minX + frame.width * Double(2 * x + 1) / 16,
+                                           dy: frame.minY + frame.height * Double(y) / 24)).tap()
+            }
+        }
+        XCTAssertTrue(fresh.waitForExistence(timeout: 20), "the canvas didn't finish")
+        XCTAssertTrue(row.waitForExistence(timeout: 20), "a first finish didn't ask where Gemmory was found")
+        XCTAssertTrue(row.wait(for: \.isHittable, toEqual: true, timeout: 20), "the row never became tappable")
+        settle()
+        shoot("12-where-found-row")
+
+        row.tap()
+        let friend = app.descendants(matching: .any)["where-found-answer-friend"]
+        XCTAssertTrue(friend.waitForExistence(timeout: 10), "the answer sheet didn't open")
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "App Store")).firstMatch.exists,
+                      "the search answer names the App Store on iOS")
+        settle()
+        shoot("13-where-found-sheet")
+
+        friend.tap()
+        let thanks = app.descendants(matching: .any)["where-found-thanks"]
+        XCTAssertTrue(thanks.waitForExistence(timeout: 10), "no thanks line after an answer")
+        settle()
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "1 photo canvas added")).firstMatch.exists,
+                      "the answer didn't pay its photo canvas")
+        shoot("14-where-found-thanks")
+    }
+
     /// Past the 300 ms push and any fade-in.
     private func settle() {
         RunLoop.current.run(until: Date().addingTimeInterval(1.0))

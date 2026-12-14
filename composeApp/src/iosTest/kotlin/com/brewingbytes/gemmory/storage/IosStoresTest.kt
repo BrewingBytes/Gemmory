@@ -85,7 +85,9 @@ class IosStoresTest {
 
     @Test
     fun neverBackedUpFoldersStayExcludedEvenWhenRecreated() {
-        val folders = StorageLayout.neverBackedUp.filterIsInstance<StorageLayout.Kept.Folder>().map { it.path }
+        // What IosServices passes: the shared list's folders, plus telemetry/ for the launch funnel (T46, first_run).
+        val folders = StorageLayout.iosNeverBackedUp
+        assertEquals(StorageLayout.neverBackedUp.filterIsInstance<StorageLayout.Kept.Folder>().map { it.path } + StorageLayout.TELEMETRY, folders)
         val store = IosFileStore(root, folders)
         for (f in folders) assertTrue(store.isExcludedFromBackup(f), f)
         assertFalse(store.isExcludedFromBackup(StorageLayout.BUNDLED_CANVASES.also { store.mkdirs(it) }), "bundled progress is backed up")
@@ -94,6 +96,12 @@ class IosStoresTest {
         store.deleteRecursive(StorageLayout.PHOTO_CANVASES)
         store.mkdirs("${StorageLayout.PHOTO_CANVASES}/.p1.new")
         assertTrue(store.isExcludedFromBackup(StorageLayout.PHOTO_CANVASES))
+
+        // The funnel's file goes where backup can't reach it, even when its folder was deleted first.
+        store.deleteRecursive(StorageLayout.TELEMETRY)
+        store.mkdirs(StorageLayout.TELEMETRY)
+        store.writeAtomic(StorageLayout.FIRST_RUN_FILE, byteArrayOf(1))
+        assertTrue(store.isExcludedFromBackup(StorageLayout.TELEMETRY))
     }
 
     @Test

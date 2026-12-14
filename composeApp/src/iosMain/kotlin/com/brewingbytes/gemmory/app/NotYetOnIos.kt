@@ -4,14 +4,10 @@ import com.brewingbytes.gemmory.bundled.FirstGem
 import com.brewingbytes.gemmory.bundled.TodaysPicks
 import com.brewingbytes.gemmory.collections.CollectionBook
 import com.brewingbytes.gemmory.collections.Settled
-import com.brewingbytes.gemmory.completion.CompletionHooks
 import com.brewingbytes.gemmory.play.CanvasSummary
-import com.brewingbytes.gemmory.play.PlayHooks
 import com.brewingbytes.gemmory.policy.Cover
-import com.brewingbytes.gemmory.policy.FirstRunAsk
 import com.brewingbytes.gemmory.policy.ReminderCanvas
 import com.brewingbytes.gemmory.policy.StreakState
-import com.brewingbytes.gemmory.policy.WhereFoundAnswer
 import com.brewingbytes.gemmory.remote.RemotePicture
 import com.brewingbytes.gemmory.storage.CanvasRef
 import com.brewingbytes.gemmory.streak.StreakSnapshot
@@ -65,32 +61,4 @@ internal object NoProgress : PlayerProgress {
     override val nudgeOn: Boolean = false
 
     override fun quickOpenable(started: List<ReminderCanvas>): List<String> = emptyList()
-}
-
-/** No share landing (Stage 5), first-run funnel (T46/T56, the next Stage 2 PR: consent is in) or streak day (Stage 4). */
-internal object NoPlayHooks : PlayHooks {
-    override fun takeSharedToast(ref: CanvasRef): String? = null
-
-    override fun firstGem(nowMillis: Long): Long? = null
-
-    override fun dayPlayed(): Boolean = false
-
-    override fun finished(canvasKey: String) = Unit
-}
-
-/** No T56 question (the next Stage 2 PR, with the first-run marker), no completion reward (Stage 3) and no streak log (Stage 4). */
-internal object NoCompletionHooks : CompletionHooks {
-    override fun whereFoundDue(): Boolean = false
-
-    override fun whereFoundOpen(): Boolean = false
-
-    override fun whereFoundShown() = Unit
-
-    override fun whereFoundAnswered(answer: WhereFoundAnswer): Boolean = false
-
-    override fun whereFoundAsk(firstFinish: Boolean): FirstRunAsk = FirstRunAsk.No
-
-    override suspend fun earnCanvasOnce(earnId: String): Boolean = false
-
-    override fun finishDays(): List<Long> = emptyList()
 }

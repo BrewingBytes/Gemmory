@@ -10,6 +10,7 @@
 		5CA73B30B63290DF69ED7959 /* GemmoryApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB7539BE37B27996F5C4FDFE /* GemmoryApp.swift */; };
 		7E1A0C0000000000000000A1 /* Telemetry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E1A0C0000000000000000A2 /* Telemetry.swift */; };
 		7E1A0C0000000000000000A3 /* GoogleService-Info.plist in Resources */ = {isa = PBXBuildFile; fileRef = 7E1A0C0000000000000000A4 /* GoogleService-Info.plist */; };
+		7E1A0C0000000000000000E1 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 7E1A0C0000000000000000E2 /* PrivacyInfo.xcprivacy */; };
 		7E1A0C00000000000000C100 /* FirebaseAnalytics in Frameworks */ = {isa = PBXBuildFile; productRef = 7E1A0C00000000000000D100 /* FirebaseAnalytics */; };
 		7E1A0C00000000000000C200 /* FirebaseCore in Frameworks */ = {isa = PBXBuildFile; productRef = 7E1A0C00000000000000D200 /* FirebaseCore */; };
 		7E1A0C00000000000000C300 /* FirebaseCrashlytics in Frameworks */ = {isa = PBXBuildFile; productRef = 7E1A0C00000000000000D300 /* FirebaseCrashlytics */; };
@@ -33,6 +34,7 @@
 		FA685967BAA69CB4A9C14425 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		7E1A0C0000000000000000A2 /* Telemetry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Telemetry.swift; sourceTree = "<group>"; };
 		7E1A0C0000000000000000A4 /* GoogleService-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "GoogleService-Info.plist"; sourceTree = "<group>"; };
+		7E1A0C0000000000000000E2 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -90,6 +92,7 @@
 				7E1A0C0000000000000000A2 /* Telemetry.swift */,
 				FA685967BAA69CB4A9C14425 /* Info.plist */,
 				7E1A0C0000000000000000A4 /* GoogleService-Info.plist */,
+				7E1A0C0000000000000000E2 /* PrivacyInfo.xcprivacy */,
 			);
 			path = iosApp;
 			sourceTree = "<group>";
@@ -197,6 +200,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				7E1A0C0000000000000000A3 /* GoogleService-Info.plist in Resources */,
+				7E1A0C0000000000000000E1 /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

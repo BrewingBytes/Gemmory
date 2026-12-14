@@ -70,6 +70,16 @@ object StorageLayout {
     const val STREAK_HISTORY = "streak/history"
 
     /**
+     * iOS only (T65): the launch funnel's folder, standing in for [Prefs.FIRST_RUN]. A defaults suite is always backed
+     * up, so on iOS the funnel is [FIRST_RUN_FILE] ("GMRF"), and this folder is kept out of backup ([iosNeverBackedUp]).
+     * Android has no such folder and keeps its SharedPreferences.
+     */
+    const val TELEMETRY = "telemetry"
+
+    /** iOS only: [com.brewingbytes.gemmory.policy.FirstRunState] in `FirstRunCodec`'s file. */
+    const val FIRST_RUN_FILE = "$TELEMETRY/first_run"
+
+    /**
      * The key-value files (SharedPreferences on Android, one `NSUserDefaults` suite each on iOS), by their names on
      * Android today. Never renamed (eng D7: Android player data is never migrated); `PrefsKeysTest` pins every file
      * and key against `goldens/storage/prefs.txt`.
@@ -114,4 +124,8 @@ object StorageLayout {
         Kept.Folder(REMOTE),
         Kept.PrefsFile(Prefs.FIRST_RUN),
     )
+
+    /** The folders iOS marks as excluded from backup: [neverBackedUp]'s, with [TELEMETRY] in place of [Prefs.FIRST_RUN]. */
+    val iosNeverBackedUp: List<String> =
+        neverBackedUp.filterIsInstance<Kept.Folder>().map { it.path } + TELEMETRY
 }
