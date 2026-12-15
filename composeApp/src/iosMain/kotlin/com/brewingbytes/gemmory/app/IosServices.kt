@@ -22,6 +22,8 @@ import com.brewingbytes.gemmory.play.FlushGrace
 import com.brewingbytes.gemmory.play.IosFlushGrace
 import com.brewingbytes.gemmory.play.PlayHooks
 import com.brewingbytes.gemmory.policy.DayClock
+import com.brewingbytes.gemmory.policy.FirstRunAsk
+import com.brewingbytes.gemmory.policy.WhereFoundAnswer
 import com.brewingbytes.gemmory.remote.NsUrlRemoteSource
 import com.brewingbytes.gemmory.remote.RemoteCatalogs
 import com.brewingbytes.gemmory.remote.RemoteKeys
@@ -44,6 +46,7 @@ import com.brewingbytes.gemmory.telemetry.Analytics
 import com.brewingbytes.gemmory.telemetry.AnalyticsEvent
 import com.brewingbytes.gemmory.telemetry.AnalyticsSink
 import com.brewingbytes.gemmory.telemetry.ConsentFirst
+import com.brewingbytes.gemmory.telemetry.FileFirstRun
 import com.brewingbytes.gemmory.telemetry.IosCrashlyticsReporter
 import com.brewingbytes.gemmory.telemetry.IosFirebaseAnalytics
 import com.brewingbytes.gemmory.telemetry.NonFatalReporter
@@ -52,6 +55,7 @@ import com.brewingbytes.gemmory.timelapse.EncodeManager
 import com.brewingbytes.gemmory.timelapse.IosArtAssets
 import com.brewingbytes.gemmory.timelapse.IosVideoEncoder
 import com.brewingbytes.gemmory.timelapse.NsEncodeFiles
+import kotlin.random.Random
 import kotlin.time.Clock
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.coroutines.CoroutineScope
@@ -59,6 +63,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.ExperimentalResourceApi
 import platform.Foundation.NSApplicationSupportDirectory
@@ -89,12 +94,17 @@ class IosServices(
     consentForms: ConsentForms = NoConsentForms,
     crashlytics: Boolean = false,
     analyticsSink: AnalyticsSink? = null,
+    /**
+     * UI tests only (`-first-run`): this launch is a fresh install's first, whatever is on the disk ([FileFirstRun]),
+     * and T56 counts analytics consent as granted.
+     */
+    private val forceFirstRun: Boolean = false,
 ) : PlatformServices {
     private val stores = mutableMapOf<String, KeyValueStore>()
 
     override fun keyValue(name: String): KeyValueStore {
-        // On iOS first_run is a file under telemetry/, which can be kept out of backup (StorageLayout.neverBackedUp);
-        // it comes with the T56 funnel. A suite is always backed up, so none may stand in for it.
+        // On iOS first_run is a file under telemetry/, which is kept out of backup (StorageLayout.FIRST_RUN_FILE,
+        // [firstRun]). A suite is always backed up, so none may stand in for it.
         require(StorageLayout.Kept.PrefsFile(name) !in StorageLayout.neverBackedUp) { "$name is never backed up: not a defaults suite on iOS" }
         return stores.getOrPut(name) { DefaultsStore(name) }
     }
@@ -103,7 +113,7 @@ class IosServices(
     val sealedFiles = SealedFileStore(
         IosFileStore(
             directory(NSApplicationSupportDirectory),
-            StorageLayout.neverBackedUp.filterIsInstance<StorageLayout.Kept.Folder>().map { it.path },
+            StorageLayout.iosNeverBackedUp,
         ),
         cipher,
     )
@@ -133,6 +143,17 @@ class IosServices(
 
     /** Crashlytics with CrashKiOS where the build sends (eng D15, design D17: always on), the console otherwise. */
     override val reporter: NonFatalReporter = NonFatalReporter.forBuild(crashlytics) { IosCrashlyticsReporter.start() }
+
+    /**
+     * The launch funnel (T46) and T56's question: whether this install is fresh is read here, before anything of the
+     * launch writes a canvas, the streak or the marker. The clock and the marker wait for the first foreground
+     * ([onFirstForeground]). With `-first-run` the old funnel and inventory go first, so a UI test gets a fresh install's
+     * (T56's photo canvas is earned once per inventory).
+     */
+    val firstRun: FileFirstRun = run {
+        if (forceFirstRun) listOf(StorageLayout.FIRST_RUN_FILE, StorageLayout.INVENTORY).forEach(files::delete)
+        FileFirstRun(files, keyValue(StorageLayout.Prefs.NEW_PLAYER), keyValue(StorageLayout.Prefs.STREAK), forceFirstRun, reporter)
+    }
 
     override val appScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
@@ -227,7 +248,16 @@ class IosServices(
     /** Vision on the phone, 1 s budget, failure = no face (design D4). */
     override val faces: FaceFinder = VisionFaceFinder { reporter }
 
-    override val play: PlayHooks = NoPlayHooks
+    /** `first_gem` from the launch funnel (T46); no share landing (Stage 5) or streak day (Stage 4) yet. */
+    override val play: PlayHooks = object : PlayHooks {
+        override fun takeSharedToast(ref: CanvasRef): String? = null
+
+        override fun firstGem(nowMillis: Long): Long? = firstRun.gemPlaced(nowMillis)
+
+        override fun dayPlayed(): Boolean = false
+
+        override fun finished(canvasKey: String) = Unit
+    }
 
     /**
      * The time-lapses (Stage 2, T65): the shared `EncodeManager` in `Caches/timelapse`, frames drawn by the shared
@@ -259,7 +289,45 @@ class IosServices(
 
     override val timelapses: TimelapseShares = encodes
 
-    override val completion: CompletionHooks = NoCompletionHooks
+    /**
+     * T56 ("Where did you find Gemmory?") over the launch funnel, asked only with analytics consent, and its photo
+     * canvas from the ads-off inventory. No streak log before Stage 4, so a first finish is read from the canvases alone.
+     */
+    override val completion: CompletionHooks = object : CompletionHooks {
+        override fun whereFoundDue(): Boolean = firstRun.whereFoundDue()
+
+        override fun whereFoundOpen(): Boolean = firstRun.whereFoundOpen()
+
+        override fun whereFoundShown() = firstRun.whereFoundShown()
+
+        override fun whereFoundAnswered(answer: WhereFoundAnswer): Boolean = firstRun.whereFoundAnswered(answer)
+
+        override fun whereFoundAsk(firstFinish: Boolean): FirstRunAsk =
+            // `-first-run` stands for granted, as Android's `whereFoundConsentForTest`: a simulator in the EEA has no answer.
+            firstRun.firstRunAsk(forceFirstRun || consent.consentMode.value.analyticsStorage, Random.nextLong(), firstFinish)
+
+        override suspend fun earnCanvasOnce(earnId: String): Boolean = adsOff.earnCanvasOnce(earnId)
+
+        override fun finishDays(): List<Long> = emptyList()
+    }
+
+    private var firstForegroundDone = false
+
+    /**
+     * The app came to the screen for the first time in this process (Android's `onFirstForeground`, T46): a fresh
+     * install's clock starts and the marker is written, then `first_launch` waits for the launch's consent to settle,
+     * which reaches Firebase first. Main thread; later calls do nothing.
+     */
+    fun onFirstForeground() {
+        if (firstForegroundDone) return
+        firstForegroundDone = true
+        firstRun.onFirstForeground(nowMillis())
+        appScope.launch {
+            consent.launchSettled.first { it }
+            analytics.consent(consent.consentMode.value)
+            if (firstRun.launchDue()) analytics.log(AnalyticsEvent.firstLaunch)
+        }
+    }
 
     /** The canvas's `ON_STOP` save flush inside `beginBackgroundTask` (OV-5). */
     override val flushGrace: FlushGrace = IosFlushGrace(appScope)

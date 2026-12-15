@@ -44,7 +44,7 @@ struct ComposeView: UIViewControllerRepresentable {
             cipher: KeychainPhotoCipher(), background: BackgroundEncoder(), consentForms: UmpConsentForms(),
             crashlytics: Self.firebase, analytics: Self.firebase ? FirebaseAnalyticsSink() : nil,
             reset: args.contains("-reset"), photoFixture: args.contains("-photo-fixture"),
-            skipConsent: args.contains("-skip-consent"))
+            skipConsent: args.contains("-skip-consent"), firstRun: args.contains("-first-run"))
     }
 
     func updateUIViewController(_ uiViewController: UIViewController, context: Context) {}

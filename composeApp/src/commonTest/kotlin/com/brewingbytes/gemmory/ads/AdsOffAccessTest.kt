@@ -78,6 +78,15 @@ class AdsOffAccessTest {
     }
 
     @Test
+    fun theWhereFoundCanvasIsEarnedOncePerId() = runTest {
+        val access = access()
+        assertTrue(access.earnCanvasOnce("where-found"))
+        assertFalse(access.earnCanvasOnce("where-found"), "a second answer earns nothing")
+        assertEquals(1, access.inventory.value.canvases)
+        assertFalse(access().earnCanvasOnce("where-found"), "nor does the next launch")
+    }
+
+    @Test
     fun itKeepsAndroidsFilesSoAPlayerOnBothNeverSeesTwoLayouts() = runTest {
         val access = access()
         access.consume("draft-1")

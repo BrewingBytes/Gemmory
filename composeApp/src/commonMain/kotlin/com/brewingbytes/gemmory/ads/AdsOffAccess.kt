@@ -92,6 +92,9 @@ class AdsOffAccess(
     /** The Inventory's "Get fills": the fills a video would have given. */
     suspend fun earnFills() = onPolicy { items.earn(Item.FILLS, Inventory.FILLS_PER_VIDEO) }
 
+    /** T56's reward (Android's `Monetization.earnCanvasOnce`): one photo canvas for [earnId], once; VIP is never on here. */
+    suspend fun earnCanvasOnce(earnId: String): Boolean = onPolicy { items.earnOnce(Item.PHOTO_CANVAS, 1, earnId) }
+
     private companion object {
         /** Past midnight before the refresh, so the new day has begun on every clock (Android's MIDNIGHT_SLACK_MS). */
         const val MIDNIGHT_SLACK_MS = 1_000L
