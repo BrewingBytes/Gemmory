@@ -151,18 +151,21 @@ final class ScreenshotTests: XCTestCase {
         XCTAssertTrue(canvas.waitForExistence(timeout: 20), "the canvas didn't open")
         settle()
 
-        // Every cell is the one color, so taps down the eight columns' centers (the 8×6 picture fills the width) finish
-        // it wherever it sits vertically. The taps go through the app, at the canvas's frame read once: the last gem
-        // takes the canvas away, so a tap through it would fail. Stop once it's gone, so no tap lands on the completion.
+        // Every cell is the one color, so a tap on each of the 48 cells finishes it. The canvas opens at fit: square
+        // cells of min(width / 8, height / 6), capped at 48 pt (ViewState.MAX_ZOOM_DP), the picture centered, so on an
+        // iPad it's a 384 pt block in the middle, not the canvas's width. The taps go through the app, at the canvas's
+        // frame read once: the last gem takes the canvas away, so a tap through it would fail. Stop once it's gone, so
+        // no tap lands on the completion.
         let row = app.descendants(matching: .any)["where-found-row"]
         let fresh = app.descendants(matching: .any)["completion-fresh"]
         let frame = canvas.frame
+        let cell = min(frame.width / 8, frame.height / 6, 48)
         let origin = app.coordinate(withNormalizedOffset: .zero)
-        outer: for y in 1..<24 {
+        outer: for y in 0..<6 {
             for x in 0..<8 {
                 if fresh.exists || !canvas.exists { break outer }
-                origin.withOffset(CGVector(dx: frame.minX + frame.width * Double(2 * x + 1) / 16,
-                                           dy: frame.minY + frame.height * Double(y) / 24)).tap()
+                origin.withOffset(CGVector(dx: frame.midX + (Double(x) - 3.5) * cell,
+                                           dy: frame.midY + (Double(y) - 2.5) * cell)).tap()
             }
         }
         XCTAssertTrue(fresh.waitForExistence(timeout: 20), "the canvas didn't finish")
