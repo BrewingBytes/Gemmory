@@ -126,7 +126,7 @@ class RendererGoldenCapture {
     private fun captureArt(context: android.content.Context, out: File, lines: MutableList<String>) {
         val patterns = ArtGoldens.patterns(context)
         fun save(bitmap: Bitmap, name: String) = File(out, "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
-        for (case in ArtGoldens.FRAMES) {
+        for (case in ArtGoldens.FRAMES) inLocale(case.language) {
             val localized = ArtGoldens.localized(context, case.language)
             val request = ArtGoldens.request(localized, patterns.getValue(case.picture), case.picture, case.frame, case.watermark, case.log, case.title)
             val art = FrameArt(localized, request, END_WIDTH, END_HEIGHT)
@@ -140,13 +140,13 @@ class RendererGoldenCapture {
             art.release()
             lines += "# frame ${case.name}: ${layers.joinToString()}"
         }
-        for (case in ArtGoldens.BEFORE_AFTER) {
+        for (case in ArtGoldens.BEFORE_AFTER) inLocale(case.language) {
             val localized = ArtGoldens.localized(context, case.language)
             val request = ArtGoldens.request(localized, patterns.getValue(case.picture), case.picture, case.frame, case.watermark, case.log, null)
             FrameArt.beforeAfter(localized, request).also { save(it, case.name) }.recycle()
             lines += "# beforeafter ${case.name}"
         }
-        for (case in ArtGoldens.STREAKS) {
+        for (case in ArtGoldens.STREAKS) inLocale(case.language) {
             val localized = ArtGoldens.localized(context, case.language)
             val card = StreakShareCardRenderer(localized).renderOld(
                 case.length, ArtGoldens.milestone(localized, case.length), ArtGoldens.WEEK, ArtGoldens.letters(localized), ArtGoldens.thumbnail(patterns),
@@ -157,12 +157,29 @@ class RendererGoldenCapture {
         }
     }
 
+    /**
+     * Runs [block] with [language] as the default locale, so its paints lay text out as that language's player sees
+     * it: Android breaks Japanese at phrases only for Japanese text, and the English emulator broke it plainly (T65).
+     */
+    private inline fun inLocale(language: String, block: () -> Unit) {
+        val before = android.os.LocaleList.getDefault()
+        android.os.LocaleList.setDefault(android.os.LocaleList.forLanguageTags(language))
+        try {
+            block()
+        } finally {
+            android.os.LocaleList.setDefault(before)
+        }
+    }
+
     /** Every Japanese picture title at [JapaneseWrap.WIDTHS], laid out as the old frame's title was. */
     private fun japaneseWrap(context: android.content.Context): List<JapaneseWrap.Row> {
         val paint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             typeface = AppFonts.JAPANESE.display.typeface(context)
             textSize = JapaneseWrap.SIZE.toFloat()
             letterSpacing = -0.01f
+            // A Japanese player's paint: Android breaks at phrases only for Japanese text (ICU's lw=phrase), and an
+            // English emulator's default locale gave plain breaks (T65, 2026-12-14).
+            textLocale = java.util.Locale.JAPANESE
         }
         return ArtGoldens.japaneseTitles(context).flatMap { title ->
             JapaneseWrap.WIDTHS.map { width ->

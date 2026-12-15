@@ -334,7 +334,7 @@ class CanvasRenderer(
 
     private fun numberLayout(slot: Int): TextLayoutResult = numberLayouts[slot] ?: textMeasurer.measure(
         labels[slot],
-        TextStyle(fontFamily = assets.numbers, fontWeight = FontWeight.Bold, fontSize = NUMBER_LAYOUT_PX.sp),
+        TextStyle(fontFamily = assets.numbers, fontWeight = FontWeight.Bold, fontSize = NUMBER_LAYOUT_PX.sp, platformStyle = numberPlatformStyle()),
         density = PX,
     ).also {
         numberLayouts[slot] = it

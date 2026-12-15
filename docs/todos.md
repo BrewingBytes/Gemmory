@@ -119,12 +119,6 @@ Each of these shipped as Claude's draft, with no native-speaker review yet (foun
 - **Context:** happens in Stage 1a (T62), when the shared renderer replaces `CanvasRenderer`; the goldens in `goldens/renderer/` are recaptured at 700 then, and the Stage 0 test's weight-200 font goes. The share card and widget follow in their stages.
 - **Priority:** P2 (with 1a)
 
-### Japanese phrase breaks on iOS
-- **What:** break Japanese titles at phrases on iOS as Android 13+ does (the time-lapse frame's title and the founder clip's promise), for example with a phrase segmenter run in common code that inserts break opportunities before layout.
-- **Why:** Compose on iOS has no `LineBreak.WordBreak.Phrase` (it's Android-only API in 1.12.1), so the shared frame breaks Japanese between characters there. `GoldenIosTest` reports how many rows of `goldens/renderer/ja-wrap.txt` differ (eng R10-3).
-- **Context:** due before Stage 2's Japanese TestFlight build; re-check on each Compose update first.
-- **Priority:** P2 (Stage 2)
-
 ### German and Hungarian hyphens in the drawn titles
 - **What:** hyphenate the time-lapse frame's German and Hungarian titles at the old frame's frequency again (`StaticLayout`'s `HYPHENATION_FREQUENCY_NORMAL`).
 - **Why:** since T62 the shared frame wraps through Compose, whose `Hyphens.Auto` is Android's full frequency; Compose 1.12.1 has no normal one, so a long German or Hungarian title may break with a hyphen where the old frame moved the word down. Accepted by the founder on 2026-11-14 (PR B review); the goldens cover only English and Japanese.
@@ -148,12 +142,9 @@ Each of these shipped as Claude's draft, with no native-speaker review yet (foun
 - **Priority:** P1 (with 1b)
 
 ### Cross-platform text at small cells
-- **What:** numbers from 16dp rasterize differently on iOS and Android (SSIM 0.90-0.96 at 700 against the 0.97 bar). Try matching font hinting and edging on both before Stage 2's gate.
-- **Priority:** P2 (before Stage 2)
-
-### ICU data built for iOS 18.5
-- **What:** linking warns that skiko's ICU object was built for iOS 18.5 while the app's minimum is 18.0 (eng D2). Decide in Stage 2 whether the minimum moves to 18.5 or the warning is harmless.
-- **Priority:** P3
+- **What:** numbers from 16dp rasterize differently on iOS and Android: against the Android goldens, `GoldenIosTest`'s 44 numbered zooms reach SSIM 0.954 at worst, and 9 are under the 0.97 bar (all at 18dp on empty saves, where the numbers fill the frame). Decide in Stage 2's golden gate whether numbers get their own bar or the numbers are drawn another way (laid out at the cell's size instead of scaled from 64 px, for example).
+- **Why:** T65 (2026-12-14) tried every smoothing, hinting and positioning `FontRasterizationSettings` allows on iOS: hinting and smoothing changed nothing, and only whole-pixel positioning (no subpixel, as Android places static text) moved the worst case, from 0.943 to 0.954; iOS draws the numbers that way now.
+- **Priority:** P2 (with Stage 2's golden gate)
 
 ### Renderer batch size on iOS (from the #167 review)
 - **What:** iOS `drawCellBatch` passes the whole capacity arrays (up to 16k quads) to `drawVertices` on every batch, zeroing the tail instead of copying. (The other half, the atlas not reusing the evicted bucket's bitmap, was fixed in T62's PR A, #182: `render.CanvasRenderer`'s `Atlas.of(…, recycled)`.)

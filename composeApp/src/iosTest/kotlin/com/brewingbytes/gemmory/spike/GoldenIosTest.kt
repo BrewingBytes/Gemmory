@@ -40,8 +40,8 @@ import platform.posix.memcpy
 /**
  * The renderer golden bar's cross-platform check (T59 Stage 0, the full T62 set; Stage 2 makes it a gate): the shared
  * renderers drawn on iOS against the Android goldens in `goldens/renderer/`, SSIM ≥ 0.97 per image (glyph rasterization differs
- * between platforms). Asserted where it holds today (cells without numbers, the end card's band and card); the
- * numbered zooms are printed for the eng review, with the geometry figures.
+ * between platforms). Asserted where it holds today (cells without numbers, the end card's band and card, the Japanese
+ * title breaks); the numbered zooms are printed for the eng review, with the geometry figures.
  */
 @OptIn(ExperimentalTextApi::class)
 class GoldenIosTest {
@@ -105,7 +105,7 @@ class GoldenIosTest {
         val cardSsim = GoldenMath.ssim(golden, mine, actual.width)
         report("ios endcard-card ssim=${GoldenMath.fmt(cardSsim)}")
         if (cardSsim < CROSS_PLATFORM) failures += "endcard-card"
-        // Japanese titles (T62, R10-3): the Android table of phrase breaks, reported here until iOS ships (Stage 2).
+        // Japanese titles (T62, R10-3): Android's phrase breaks, which iOS makes with PhraseBreaks (T65).
         val zen = FontFamily(
             Font(
                 identity = "zen_kaku_gothic_new_bold.ttf",
@@ -117,6 +117,7 @@ class GoldenIosTest {
         val wrong = JapaneseWrap.check(rows, measurer, zen)
         report("ios ja-wrap rows=${rows.size} wrong=${wrong.size}")
         wrong.take(10).forEach { report("ios ja-wrap $it") }
+        if (wrong.any { row -> ACCEPTED_WRAPS.none(row::startsWith) }) failures += "ja-wrap"
         assertTrue(failures.isEmpty(), "under the cross-platform bar: $failures")
     }
 
@@ -155,5 +156,12 @@ class GoldenIosTest {
 
     private companion object {
         const val CROSS_PLATFORM = 0.97
+
+        /**
+         * Rows that differ in the plain line breaks, not the phrases: a phrase too long for a 400 px line breaks after
+         * "・" on Android (ICU) and between any two characters in Skia. Only at the narrowest test width; the share and
+         * clip widths all match (T65).
+         */
+        val ACCEPTED_WRAPS = listOf("400 アール・デコの孔雀:", "400 アール・デコの日の出:")
     }
 }

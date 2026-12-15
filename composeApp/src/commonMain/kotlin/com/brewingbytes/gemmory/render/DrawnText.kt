@@ -7,6 +7,7 @@ import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontSynthesis
+import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -22,7 +23,26 @@ import kotlin.math.ceil
  * Phrase breaks and the line-break strategy are Android-only Compose APIs, so each platform says how ([wrapStyle]).
  */
 object TextWrap {
-    fun style(language: String): TextStyle = wrapStyle(language)
+    fun style(language: String): TextStyle =
+        if (language == "ja") wrapStyle(language).merge(TextStyle(localeList = JAPANESE)) else wrapStyle(language)
+
+    /**
+     * Japanese text is laid out as Japanese whatever the process's locale: Android breaks at phrases only for text
+     * whose locale is Japanese (ICU's `lw=phrase`), so the goldens' English emulator broke the titles plainly (T65).
+     */
+    private val JAPANESE = LocaleList("ja")
+
+    /**
+     * [text] laid out in [language] by [measure]: a Japanese title glued into its phrases first ([PhraseBreaks.layOut])
+     * where Compose has no phrase breaks of its own (iOS), as is everywhere else. Returns the text laid out, whose
+     * offsets map back to [text] through [PhraseBreaks.unglue], and its layout.
+     */
+    fun layOut(language: String, text: String, measure: (String) -> TextLayoutResult): Pair<String, TextLayoutResult> =
+        if (language == "ja" && !nativePhraseBreaks) {
+            PhraseBreaks.layOut(text, measure) { layout -> (0 until layout.lineCount).map(layout::getLineStart) }
+        } else {
+            text to measure(text)
+        }
 }
 
 /**
@@ -35,8 +55,14 @@ internal fun TextLayoutResult.advance(): Float = getHorizontalPosition(layoutInp
 /** The drawn text's platform style: on Android, emoji as the system font draws them (see the actual). */
 internal expect fun drawnPlatformStyle(): PlatformTextStyle?
 
+/** How the canvas's numbers rasterize on this platform ([CanvasRenderer]). */
+internal expect fun numberPlatformStyle(): PlatformTextStyle?
+
 /** [TextWrap.style] on this platform. */
 internal expect fun wrapStyle(language: String): TextStyle
+
+/** Whether [wrapStyle] breaks Japanese at phrases itself: Android 13+'s `LineBreak.WordBreak.Phrase`. */
+internal expect val nativePhraseBreaks: Boolean
 
 /**
  * Text drawn into a bitmap in px (density 1), where the old `Paint.drawText` and `StaticLayout` code put it: the
@@ -112,16 +138,18 @@ internal class DrawnText(private val measurer: TextMeasurer, private val languag
                 lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Top, LineHeightStyle.Trim.None),
             )
         }
-        return measurer.measure(
-            text,
-            style,
-            overflow = TextOverflow.Ellipsis,
-            softWrap = true,
-            maxLines = maxLines,
-            // A StaticLayout's width is fixed: lines align within all of it, however short they are.
-            constraints = Constraints.fixedWidth(width),
-            density = PX,
-        )
+        return TextWrap.layOut(language, text) { laidOut ->
+            measurer.measure(
+                laidOut,
+                style,
+                overflow = TextOverflow.Ellipsis,
+                softWrap = true,
+                maxLines = maxLines,
+                // A StaticLayout's width is fixed: lines align within all of it, however short they are.
+                constraints = Constraints.fixedWidth(width),
+                density = PX,
+            )
+        }.second
     }
 
     /**

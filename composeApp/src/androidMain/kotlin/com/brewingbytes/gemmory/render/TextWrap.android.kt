@@ -18,6 +18,15 @@ internal actual fun wrapStyle(language: String): TextStyle = when (language) {
     else -> TextStyle(lineBreak = PLAIN, hyphens = Hyphens.None)
 }
 
+/** Compose's own: the canvas goldens are Android's pixels. */
+internal actual fun numberPlatformStyle(): PlatformTextStyle? = null
+
+/**
+ * Android 13+ breaks Japanese at phrases itself, and older versions as `StaticLayout` did there, so Android glues
+ * nothing.
+ */
+internal actual val nativePhraseBreaks: Boolean = true
+
 /**
  * Emoji as the system font draws them, as `StaticLayout` did: Compose's default swaps in EmojiCompat's font once it has
  * loaded, so a title's emoji (and its line breaks) could differ from the old frame, and from one encode to the next.
