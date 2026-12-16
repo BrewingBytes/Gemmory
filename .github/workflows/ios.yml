@@ -13,10 +13,12 @@
 #    then sends the dSYMs to Crashlytics (the iOS Firebase app since T65 Stage 2). `v*` tags stay Android (testlab.yml).
 # Pins: Xcode 27.2 and fresh iOS 27.2 simulators, on GitHub's `xcode-27` image or on the founder's Mac (`gemmory-mac`, a
 # self-hosted runner). Moving either is its own PR (workflow.md → iOS).
-# Where the device jobs run: the repo variable IOS_RUNNER=mac sends them to `gemmory-mac`, but only for runs the founder
-# (hateofhades) started from this repo (a push, their PR, their merge-queue entry); anyone else's run and every fork
-# stays on GitHub's runners, so no one else's code runs on that Mac. With the Mac off, set IOS_RUNNER=hosted
-# (workflow.md → iOS).
+# Where the device jobs run (ios-device.yml): GitHub's `xcode-27` runners first (`hosted / ios-iphone`). When GitHub
+# drops a device job for want of a runner, `mac route` sends that device to the founder's Mac (`mac / ios-iphone`), but
+# only for runs the founder (hateofhades) started from this repo (a push, their PR, their merge-queue entry); anyone
+# else's run and every fork stays on GitHub's runners, so no one else's code runs on that Mac. The repo variable
+# IOS_RUNNER: unset or `auto` is that; `mac` skips GitHub's runners for the founder's runs; `hosted` never uses the Mac
+# (with the Mac off). workflow.md → iOS.
 name: iOS
 
 on:
@@ -39,194 +41,75 @@ env:
   SCHEME: iosApp
 
 jobs:
-  # The iPhone and (outside PRs) the iPad side by side, on a runner each. Each builds the app itself, then boots its
-  # simulator, so neither waits on the other or on a copied build. The iPhone also runs the Kotlin simulator tests first
-  # (they were the `ios-kotlin` job until 2026-12-15).
-  ios-device:
-    name: ios-${{ matrix.device }}
+  # The devices (ios-device.yml): PRs run the iPhone only; the merge queue and main add the iPad, so the queue checks the
+  # iPad before anything reaches main. GitHub's runners first; with IOS_RUNNER=mac, the founder's own runs skip them.
+  ios-hosted:
+    name: hosted
     # Label changes only re-post the gate; they never rebuild.
-    if: ${{ !startsWith(github.ref, 'refs/tags/') && github.event.action != 'labeled' && github.event.action != 'unlabeled' }}
-    runs-on: ${{ (vars.IOS_RUNNER == 'mac' && github.actor == 'hateofhades' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)) && fromJSON('["self-hosted","gemmory-mac"]') || 'xcode-27' }}
-    # iPhone: Kotlin tests (30) + build (30) + simulator (10) + tests (15), with setup. iPad: build (30) + simulator (10)
-    # + tests (20), with setup (#251).
-    timeout-minutes: ${{ matrix.job-minutes }}
-    # PRs run the iPhone only; the merge queue and main add the iPad. The org runs only a few macOS jobs at once, and
-    # three per PR left them queued for half an hour; the queue still checks the iPad before anything reaches main.
-    strategy:
-      fail-fast: false
-      matrix:
-        include: ${{ fromJSON(github.event_name == 'pull_request' && '[{"device":"iphone","simulator":"iPhone 17 Pro","test-minutes":15,"kotlin":true,"job-minutes":100}]' || '[{"device":"iphone","simulator":"iPhone 17 Pro","test-minutes":15,"kotlin":true,"job-minutes":100},{"device":"ipad","simulator":"iPad Air 11-inch (M4)","test-minutes":20,"kotlin":false,"job-minutes":60}]') }}
-    # PRs: a new push cancels the old build. main and the merge queue: one group per commit.
-    concurrency:
-      group: ios-${{ matrix.device }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
-      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+    if: ${{ !startsWith(github.ref, 'refs/tags/') && github.event.action != 'labeled' && github.event.action != 'unlabeled' && !(vars.IOS_RUNNER == 'mac' && github.actor == 'hateofhades' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)) }}
+    uses: ./.github/workflows/ios-device.yml
+    with:
+      runs-on: '"xcode-27"'
+      devices: ${{ github.event_name == 'pull_request' && '[{"device":"iphone","simulator":"iPhone 17 Pro","test-minutes":15,"kotlin":true,"job-minutes":100}]' || '[{"device":"iphone","simulator":"iPhone 17 Pro","test-minutes":15,"kotlin":true,"job-minutes":100},{"device":"ipad","simulator":"iPad Air 11-inch (M4)","test-minutes":20,"kotlin":false,"job-minutes":60}]' }}
+      where: hosted
+
+  # Which devices go to the Mac: those GitHub dropped for want of a runner (the job's annotation says "not acquired by
+  # Runner", it never started), or every device with IOS_RUNNER=mac; none when a hosted job really failed. Only for the
+  # founder's own runs from this repo, and never with IOS_RUNNER=hosted.
+  mac-route:
+    name: mac route
+    needs: ios-hosted
+    if: ${{ !cancelled() && !startsWith(github.ref, 'refs/tags/') && github.event.action != 'labeled' && github.event.action != 'unlabeled' && vars.IOS_RUNNER != 'hosted' && github.actor == 'hateofhades' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+      checks: read
+    outputs:
+      devices: ${{ steps.route.outputs.devices }}
     steps:
-      # On the Mac the build folders stay between runs (only tracked files are reset), so a build there is incremental.
-      - uses: actions/checkout@v5
-        with:
-          clean: ${{ runner.environment == 'github-hosted' }}
-
-      # A runner image update (or the Mac's own Xcode update) can drop the pinned Xcode or runtime; say so plainly
-      # instead of failing in simctl. DEVELOPER_DIR, not `sudo xcode-select`: the Mac's runner has no sudo. There, the
-      # pinned version may be /Applications/Xcode.app.
-      - name: Select Xcode
+      - id: route
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MODE: ${{ vars.IOS_RUNNER }}
+          HOSTED: ${{ needs.ios-hosted.result }}
+          DEVICES: ${{ github.event_name == 'pull_request' && '[{"device":"iphone","simulator":"iPhone 17 Pro","test-minutes":15,"kotlin":true,"job-minutes":100}]' || '[{"device":"iphone","simulator":"iPhone 17 Pro","test-minutes":15,"kotlin":true,"job-minutes":100},{"device":"ipad","simulator":"iPad Air 11-inch (M4)","test-minutes":20,"kotlin":false,"job-minutes":60}]' }}
         run: |
-          app=
-          for candidate in "$XCODE_APP" /Applications/Xcode.app; do
-            if [ -d "$candidate" ] && [ "$(DEVELOPER_DIR="$candidate/Contents/Developer" xcodebuild -version | head -1)" = "Xcode $XCODE_VERSION" ]; then app=$candidate; break; fi
-          done
-          if [ -z "$app" ] || ! DEVELOPER_DIR="$app/Contents/Developer" xcrun simctl list runtimes -j | jq -e --arg id "$SIM_RUNTIME" '.runtimes[] | select(.identifier == $id and .isAvailable)' >/dev/null; then
-            echo "::error::$RUNNER_NAME has no Xcode $XCODE_VERSION or no $SIM_RUNTIME. Move the pins in ios.yml (workflow.md → iOS), or for the Mac set IOS_RUNNER=hosted; until then, android-hotfix lets Android-only PRs merge."
-            ls -d /Applications/Xcode*.app; xcrun simctl list runtimes
-            exit 1
+          if [ "$MODE" = mac ]; then
+            echo "IOS_RUNNER=mac: every device on the Mac"; echo "devices=$DEVICES" >> "$GITHUB_OUTPUT"; exit 0
           fi
-          echo "DEVELOPER_DIR=$app/Contents/Developer" >> "$GITHUB_ENV"
-          DEVELOPER_DIR="$app/Contents/Developer" xcodebuild -version
+          if [ "$HOSTED" = success ]; then echo "devices=[]" >> "$GITHUB_OUTPUT"; exit 0; fi
+          dropped=()
+          while IFS=$'\t' read -r name conclusion url; do
+            device=${name#hosted / ios-}
+            messages=$(gh api "$url/annotations" --jq '.[].message')
+            if grep -q 'not acquired by Runner' <<<"$messages"; then
+              echo "$name: dropped for want of a runner, so on to the Mac"; dropped+=("$device")
+            else
+              echo "::notice::$name: $conclusion on GitHub's runner, a real result: no Mac re-run"
+              echo "devices=[]" >> "$GITHUB_OUTPUT"; exit 0
+            fi
+          done < <(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs" --paginate \
+            --jq '.jobs[] | select((.name | startswith("hosted / ios-")) and (.conclusion == "failure" or .conclusion == "cancelled")) | [.name, .conclusion, .check_run_url] | @tsv')
+          list=$(printf '%s\n' "${dropped[@]}" | jq -R . | jq -sc .)
+          echo "devices=$(jq -c --argjson d "$list" '[.[] | select(.device as $x | $d | any(. == $x))]' <<<"$DEVICES")" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/setup-java@v5
-        with:
-          distribution: zulu
-          java-version: 17
-
-      # On the Mac, Gradle and Kotlin/Native use the founder's own caches (~/.gradle, ~/.konan) as they are.
-      - uses: gradle/actions/setup-gradle@v5
-        with:
-          cache-disabled: ${{ runner.environment != 'github-hosted' }}
-
-      # Kotlin/Native's compiler and its dependencies (about 1 GB), keyed on the Kotlin version.
-      - name: Restore the Kotlin/Native cache
-        if: ${{ runner.environment == 'github-hosted' }}
-        id: konan
-        uses: actions/cache/restore@v4
-        with:
-          path: ~/.konan
-          key: konan-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('gradle/libs.versions.toml') }}
-
-      # The Kotlin tests on the iPhone's simulator, before the app's build: the simulator is made and booted here, then
-      # shut down so it doesn't slow the Release link (below), and booted again for the XCTests. A cold runtime boot can
-      # hang the first test run, so it's booted first (lessons, 2026-11-05).
-      - name: Create the simulator for the Kotlin tests
-        if: ${{ matrix.kotlin }}
-        timeout-minutes: 5
-        run: |
-          udid=$(xcrun simctl create "Gemmory ${{ matrix.device }}" "${{ matrix.simulator }}" "$SIM_RUNTIME")
-          echo "SIM_UDID=$udid" >> "$GITHUB_ENV"
-          xcrun simctl bootstatus "$udid" -b
-
-      - name: Kotlin tests on the simulator (:shared, :composeApp)
-        if: ${{ matrix.kotlin }}
-        timeout-minutes: 30
-        run: |
-          ./gradlew -Pgemmory.iosSimulator="$SIM_UDID" :shared:iosSimulatorArm64Test :composeApp:iosSimulatorArm64Test
-          xcrun simctl shutdown "$SIM_UDID"
-
-      # The Swift packages (Firebase, UMP, T65), keyed on their pinned versions.
-      - name: Cache the Swift packages
-        if: ${{ runner.environment == 'github-hosted' }}
-        uses: actions/cache@v4
-        with:
-          path: build/ios-dd/SourcePackages
-          key: spm-${{ runner.os }}-${{ hashFiles('iosApp/iosApp.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
-
-      # Release, as the scheme's test action says: Debug Kotlin/Native runs the app so slowly on the runner's simulator
-      # that a launch took 4 min (#168). The Release link is the long part of this job: about 10 min alone on the
-      # 3-core runner, and 17-25 with a simulator booting beside it (measured on #199), so the simulator boots after.
-      # 16 min on main by 2026-12-08, and past 20 once CrashKiOS joined the framework (#251), hence 30.
-      # Signed ad hoc ("-", no team): an unsigned simulator app has no Keychain (SecItem gives -34018), and the photo
-      # canvases' key lives there (eng D11, PhotoCipherTests).
-      - name: Build GemmoryKit, the app and the UI tests
-        timeout-minutes: 30
-        run: |
-          xcodebuild build-for-testing -project "$PROJECT" -scheme "$SCHEME" \
-            -destination 'generic/platform=iOS Simulator' -derivedDataPath build/ios-dd \
-            CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=
-          # Frees the 7 GB runner's memory for the simulator; on the Mac it would stop the founder's own Gradle too.
-          if [ "$RUNNER_ENVIRONMENT" = github-hosted ]; then ./gradlew --stop; fi
-
-      # Saved as soon as Kotlin has filled it (the Kotlin tests and the build), so a later failure or the job's time limit
-      # can't lose it. When both devices miss, the later save only warns that the key exists.
-      - name: Save the Kotlin/Native cache
-        if: ${{ !cancelled() && runner.environment == 'github-hosted' && steps.konan.outputs.cache-hit != 'true' }}
-        continue-on-error: true
-        uses: actions/cache/save@v4
-        with:
-          path: ~/.konan
-          key: ${{ steps.konan.outputs.cache-primary-key }}
-
-      # A fresh simulator on the pinned runtime, so a runner image update can't move the device or the iOS version (the
-      # iPhone's, made for the Kotlin tests above, is reused). Booted only once the build is done (above); a new iPad's
-      # first boot takes about 6 min, an iPhone's 1-2.
-      - name: Create and boot the simulator
-        timeout-minutes: 10
-        run: |
-          udid=${SIM_UDID:-}
-          if [ -z "$udid" ]; then
-            udid=$(xcrun simctl create "Gemmory ${{ matrix.device }}" "${{ matrix.simulator }}" "$SIM_RUNTIME")
-            echo "SIM_UDID=$udid" >> "$GITHUB_ENV"
-          fi
-          xcrun simctl boot "$udid" || true
-          xcrun simctl bootstatus "$udid" -b
-
-      # A UI test that fails runs once more (only that test) and fails the job only if it fails again. The 3-core runner
-      # is sometimes slow enough to run out a UI wait or Apple's own audit ("Audit failed to complete in time"); a
-      # different test failed in each red run on 2026-12-11, main's included. The xcresult keeps both attempts.
-      - name: XCTests on the ${{ matrix.simulator }}
-        timeout-minutes: ${{ matrix.test-minutes }}
-        run: |
-          xcodebuild test-without-building -project "$PROJECT" -scheme "$SCHEME" \
-            -retry-tests-on-failure -test-iterations 2 \
-            -destination "id=$SIM_UDID" -derivedDataPath build/ios-dd \
-            -resultBundlePath build/ios-results/${{ matrix.device }}.xcresult
-
-      # ScreenshotTests attaches each screen as `screen-<n>-<name>`; failure screenshots come along too.
-      - name: Export the screenshots
-        if: ${{ !cancelled() }}
-        timeout-minutes: 5
-        run: |
-          device=${{ matrix.device }}
-          bundle="build/ios-results/$device.xcresult"
-          [ -d "$bundle" ] || exit 0
-          raw="build/ios-shots-raw/$device"
-          # Screenshots are evidence, not a gate: a partial bundle or an odd manifest must not fail a green run.
-          xcrun xcresulttool export attachments --path "$bundle" --output-path "$raw" || { echo "::warning::no attachments exported from $device"; exit 0; }
-          mkdir -p "build/ios-screenshots/$device"
-          jq -r '.[].attachments[]? | [.exportedFileName, .suggestedHumanReadableName] | @tsv' "$raw/manifest.json" |
-            while IFS=$'\t' read -r file name; do
-              # Xcode suggests `<name>_<n>_<uuid>.<ext>`; keep `<name>.<ext>` so a shot has the same name every run.
-              name=$(sed -E 's/_[0-9]+_[0-9A-Fa-f-]{36}(\.[A-Za-z]+)$/\1/' <<<"$name")
-              case "$file" in *.png|*.jpeg|*.jpg|*.heic) cp "$raw/$file" "build/ios-screenshots/$device/$name" ;; esac
-            done
-
-      # One folder per device inside, so the merged `ios-screenshots` artifact keeps iphone/ and ipad/.
-      - uses: actions/upload-artifact@v5
-        if: ${{ !cancelled() }}
-        with:
-          name: ios-screenshots-${{ matrix.device }}
-          path: build/ios-screenshots/
-          if-no-files-found: warn
-
-      - uses: actions/upload-artifact@v5
-        if: failure()
-        with:
-          name: ios-reports-${{ matrix.device }}
-          path: |
-            build/ios-results/
-            shared/build/reports/
-            composeApp/build/reports/
-
-      # The Mac keeps what a job leaves: its simulator goes (a fresh one is made each run), and so do the results, the
-      # screenshots and the Kotlin test reports, so the next run's artifacts hold only its own.
-      - name: Clean up on the Mac
-        if: ${{ always() && runner.environment != 'github-hosted' }}
-        run: |
-          [ -n "${SIM_UDID:-}" ] && { xcrun simctl shutdown "$SIM_UDID" 2>/dev/null || true; xcrun simctl delete "$SIM_UDID" || true; }
-          rm -rf build/ios-results build/ios-shots-raw build/ios-screenshots shared/build/reports composeApp/build/reports
+  ios-mac:
+    name: mac
+    needs: mac-route
+    if: ${{ !cancelled() && needs.mac-route.outputs.devices != '' && needs.mac-route.outputs.devices != '[]' }}
+    uses: ./.github/workflows/ios-device.yml
+    with:
+      runs-on: '["self-hosted","gemmory-mac"]'
+      devices: ${{ needs.mac-route.outputs.devices }}
+      where: mac
 
   # The one `ios` check the gate reads (ios-gate.sh): green only when every device that ran is. It also merges the screenshots
   # into the `ios-screenshots` artifact PR bodies use (workflow.md → iOS).
   ios:
     name: ios
-    needs: ios-device
+    needs: [ios-hosted, mac-route, ios-mac]
     if: ${{ !cancelled() && !startsWith(github.ref, 'refs/tags/') && github.event.action != 'labeled' && github.event.action != 'unlabeled' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -245,8 +128,10 @@ jobs:
             echo '### iOS screenshots'
             echo "Artifact \`ios-screenshots\` (one folder per simulator, iOS ${SIM_RUNTIME##*iOS-})."
           } >> "$GITHUB_STEP_SUMMARY"
-          if [ "${{ needs.ios-device.result }}" != success ]; then
-            echo "::error::iPhone or iPad build or XCTests: ${{ needs.ios-device.result }} (see ios-iphone, and ios-ipad outside PRs)"
+          # Every device passed on GitHub's runners, or the Mac passed the ones they dropped (or all, with IOS_RUNNER=mac).
+          hosted=${{ needs.ios-hosted.result }} mac=${{ needs.ios-mac.result }}
+          if [ "$hosted" != success ] && [ "$mac" != success ]; then
+            echo "::error::iPhone or iPad build or XCTests: GitHub's runners $hosted, the Mac $mac (see hosted / ios-iphone, mac / ios-iphone, and the iPad outside PRs)"
             exit 1
           fi
 
