@@ -1,0 +1,5 @@
+self-hosted-runner:
+  # GitHub's Xcode 27 image (newer than actionlint's list) and the founder's Mac (ios.yml).
+  labels:
+    - xcode-27
+    - gemmory-mac

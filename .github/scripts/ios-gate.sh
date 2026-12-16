@@ -3,14 +3,14 @@
 # required check on main, not the macOS jobs themselves, so a PR labelled `android-hotfix` can merge on ci.yml alone
 # while the iOS jobs still run and report (premise 2: iOS never blocks Android).
 #
-#   ios-gate.sh <pr number | merge-queue head ref> <head sha> [<ios job result> <ios-kotlin job result>]
+#   ios-gate.sh <pr number | merge-queue head ref> <head sha> [<ios job result>]
 #
 # In the merge queue the commit is the queue's, and the PR (for its label) is the one named in the queue's branch,
 # refs/heads/gh-readonly-queue/<base>/pr-<n>-<sha>: the last PR of the group.
 #
-# With the label: success at once. Without it, each of the two jobs (`ios`, `ios-kotlin`) has a verdict: its result
-# when given, or else its latest check run on the commit (pending while it runs). Both green is success, either red is
-# failure, otherwise pending. The label is read live, so adding or removing it while the jobs run is honoured by
+# With the label: success at once. Without it, the `ios` job has a verdict: its result when given, or else its latest
+# check run on the commit (pending while it runs). Green is success, red is failure, otherwise pending. (The Kotlin
+# simulator tests run inside `ios-iphone` since 2026-12-15, so `ios` covers them.) The label is read live, so adding or removing it while the jobs run is honoured by
 # whichever caller posts last.
 #
 # A `skipped` check run is never a verdict: it is a job of a label-change run, which never builds. A `cancelled` job is
@@ -57,15 +57,12 @@ if grep -qx 'android-hotfix' <<<"$labels"; then
   description='android-hotfix: merges on ci.yml alone; the iOS jobs still run and report'
 else
   app=$(verdict ios "${3:-}")
-  kotlin=$(verdict ios-kotlin "${4:-}")
-  if [ "$app" = success ] && [ "$kotlin" = success ]; then
-    state=success description='iOS build, XCTests and Kotlin simulator tests passed'
-  elif [ "$app" != success ] && [ "$app" != pending ]; then
-    state=failure description="iOS build or XCTests (ios): $app"
-  elif [ "$kotlin" != success ] && [ "$kotlin" != pending ]; then
-    state=failure description="Kotlin simulator tests (ios-kotlin): $kotlin"
+  if [ "$app" = success ]; then
+    state=success description='iOS Kotlin simulator tests, build and XCTests passed'
+  elif [ "$app" != pending ]; then
+    state=failure description="iOS Kotlin tests, build or XCTests (ios): $app"
   else
-    state=pending description='Waiting for the iOS jobs (ios, ios-kotlin)'
+    state=pending description='Waiting for the iOS jobs (ios)'
   fi
 fi
 
