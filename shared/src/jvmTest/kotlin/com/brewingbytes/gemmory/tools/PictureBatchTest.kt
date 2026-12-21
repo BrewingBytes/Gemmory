@@ -23,6 +23,15 @@ import kotlin.test.assertTrue
 
 /** The batch run (T44): sheets + CSV in, one signed dated publish out, or nothing at all. */
 class PictureBatchTest {
+    @Test
+    fun paintingCreditsReplaceAiDefaultsAndRequireAllFields() {
+        val csv = "$header,source,artist,license\na.png,1,rose,Rose,medium-1:1,,rose,2026-12-21,no,Museum,Artist,"
+        assertFailsWith<IllegalArgumentException> { PictureBatch.read(csv) }
+        val credit = PictureBatch.read(csv + "CC0").single().provenance("art")
+        assertTrue(credit.endsWith("Museum | Artist | CC0"))
+        assertFalse(credit.contains(PictureBatch.AI_AUTHOR))
+    }
+
     private val root = Files.createTempDirectory("picture-batch").toFile()
     private val batchDir = File(root, "batches/2026-11-a").apply { mkdirs() }
     private val dir = File(root, "pictures/v1")

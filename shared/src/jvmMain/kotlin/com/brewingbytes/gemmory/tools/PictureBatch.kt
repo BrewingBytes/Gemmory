@@ -44,7 +44,7 @@ object PictureBatch {
      * Optional, with their defaults: colors `standard`, availableFrom none, locked `true`, focus `0.5`, rewardOf none,
      * mystery blank (`yes` makes a dated drop a mystery picture, T43).
      */
-    val OPTIONAL = listOf("colors", "availableFrom", "locked", "focus", "prompt", "model", "rewardOf", "mystery")
+    val OPTIONAL = listOf("colors", "availableFrom", "locked", "focus", "prompt", "model", "rewardOf", "mystery", "source", "artist", "license")
 
     /**
      * Optional (T49 X4): a translated title per app language, `title_de` … `title_pt-BR` … `title_ja`, in `batch.csv`,
@@ -87,7 +87,14 @@ object PictureBatch {
         val mystery: Boolean = false,
         /** Translated titles (T49 X4), from the `title_<lang>` columns. */
         val titles: Map<String, String> = emptyMap(),
-    )
+        val credit: String? = null,
+    ) {
+        fun provenance(batch: String): String {
+            val tileSource = "`$id.jpg`: $subject, tile $tile of `$batch/$sheet`"
+            return if (credit != null) "$tileSource, $credit"
+            else "$tileSource, a 2×3 sheet by $model, $generatedOn, prompt `$prompt` | $AI_AUTHOR | $AI_LICENSE"
+        }
+    }
 
     class Settings(
         val batchDir: File,
@@ -153,8 +160,7 @@ object PictureBatch {
                 addedAt = s.today,
                 nowSeconds = s.nowSeconds,
                 signingKey = s.signingKey,
-                provenance = "`${row.id}.jpg`: ${row.subject}, tile ${row.tile} of `${s.batchDir.name}/${row.sheet}`, a 2×3 sheet by " +
-                    "${row.model}, ${row.generatedOn}, prompt `${row.prompt}` | $AI_AUTHOR | $AI_LICENSE",
+                provenance = row.provenance(s.batchDir.name),
                 provenanceFile = s.provenanceFile,
                 reviewPng = File(s.sourcesDir, "${row.id}.review.png"),
                 reservedIds = s.reservedIds,
@@ -290,7 +296,14 @@ object PictureBatch {
         val tile = need("tile").toIntOrNull()?.takeIf { it in 1..6 } ?: throw IllegalArgumentException("tile must be 1-6")
         val subject = need("subject")
         require('|' !in subject) { "subject can't contain |" }
+        val fields = listOf("source", "artist", "license")
+        val credit = if (fields.any { it in v }) {
+            fields.joinToString(" | ") { field ->
+                need(field).also { require('|' !in it) { "$field contains a pipe" } }
+            }
+        } else null
         return Row(
+            credit = credit,
             line = line,
             sheet = need("sheet"),
             tile = tile,
