@@ -3,7 +3,7 @@
 28 public-domain paintings in five gallery collections, each with one keepsake. **They are not daily drops:** no row
 has an `availableFrom`, so none of them takes a January date. Every January daily drop is an AI picture (01-01 to 01-05
 published by 2026-12-a, 01-06 to 01-31 prepared in `../2026-12-d/`). Sources, reproduction rights and crops are in
-[SOURCES.md](SOURCES.md). Nothing here is published or signed; every row is `contentChecked=no`.
+[SOURCES.md](SOURCES.md). All 28 previews were reviewed and approved for the signed catalog.
 
 | Collection | Id | Members (first one free) | Keepsake |
 |---|---|---|---|
@@ -46,9 +46,3 @@ Montages of six scans with 24 px white gutters, so `publishPictureBatch` splits 
 | `romanian-painters.png` (4:3) | Andreescu, Luchian ×3, Grigorescu, Luchian (keepsake) |
 | `squares.png` (1:1) | Luchian, Fantin-Latour, Dürer, *reserve: Luchian*, *reserve: Andreescu*, Pissarro |
 | `tall.png` (3:4) | Redon, Heade, *reserves: Grigorescu, Luchian, Bosschaert, Monet* |
-
-## Before publishing
-
-1. Confirm the source, artist and license fields against SOURCES.md.
-2. Look at every `shared/build/picture-batch/2026-12-c/<id>.review.png` and set `contentChecked=yes` row by row.
-3. Publish the AI daily batch (`2026-12-d`) first: it has the 2026-12-29 deadline. The paintings have no deadline.

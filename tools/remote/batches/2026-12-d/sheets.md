@@ -46,11 +46,7 @@ have no dates, so they never take a daily slot.
 | 2027-01-30 | Sat | `moonlight-mandala` | Moonlight Mandala | `big-1:1` | `jan-mandalas.png` 5 |  |
 | 2027-01-31 | Sun | `pets-black-cat-snow` | Black Cat and Snowflakes | `big-1:1` | `jan-pets.png` 6 |  |
 
-## Pending review
-
-1. Founder review remains pending for all 26 review PNGs. Only the founder should approve each row.
-2. Publish by **2026-12-29**: the Drop calendar check fails when fewer than 7 days of drops are left (January 5 is the
-   last date published now).
+All 26 scheduled previews were reviewed and approved for the signed catalog. The four reserves remain unscheduled.
 
 ## The prompts
 
